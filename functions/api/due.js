@@ -85,3 +85,4 @@ email: email
 } catch (e) {
 return new Response(JSON.stringify({ ok: false, error: 'server_error', message: String((e && e.message) || e) }), { status: 500, headers: { 'Content-Type': 'application/json' } });
 }
+}
