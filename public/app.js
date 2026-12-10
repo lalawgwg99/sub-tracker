@@ -395,6 +395,145 @@
       '<div class="foot-note">小提醒：台灣數發部已修法，業者不得預設自動續約扣款，取消流程應與訂閱同等便利（易進易出）。若遇到惡意挽留，可向消保處申訴。</div>';
   }
 
+  /* ---- Gmail 掃描 ---- */
+  var gmail = { connected: false, email: null, oauthConfigured: false, candidates: [] };
+
+  function confLabel(c) {
+    return { high: '高信心', medium: '中信心', low: '低信心' }[c] || '';
+  }
+
+  async function refreshGmailStatus() {
+    try {
+      var r = await fetch('api/gmail/status');
+      var j = await r.json();
+      gmail.connected = !!j.connected;
+      gmail.email = j.email || null;
+      gmail.oauthConfigured = !!j.oauth_configured;
+      $('gmailStatus').innerHTML = j.connected
+        ? '已連接：' + esc(j.email || '') + '（唯讀授權）'
+        : (j.oauth_configured
+          ? '尚未連接 Gmail。授權為唯讀（gmail.readonly），只讀收據信。'
+          : '尚未設定 Google OAuth 憑證（等榮德在 Google Cloud 建好、寫入環境變數後才能連接）。');
+      $('gmailConnect').style.display = j.connected ? 'none' : '';
+      $('gmailDisconnect').style.display = j.connected ? '' : 'none';
+      $('gmailScan').disabled = !j.connected;
+    } catch (e) {
+      $('gmailStatus').textContent = '狀態讀取失敗，請稍後再試。';
+    }
+  }
+
+  $('gmailConnect').addEventListener('click', function () {
+    if (!gmail.oauthConfigured) {
+      alert('Google OAuth 憑證尚未設定，請等憑證建好後再連接。');
+      return;
+    }
+    location.href = 'api/gmail/auth';
+  });
+
+  $('gmailDisconnect').addEventListener('click', async function () {
+    if (!confirm('確定中斷 Gmail 連接？已儲存的授權會刪除，已匯入的訂閱不受影響。')) return;
+    await fetch('api/gmail/disconnect', { method: 'POST' });
+    gmail.candidates = [];
+    $('candCard').style.display = 'none';
+    $('unparsedCard').style.display = 'none';
+    $('scanSummary').textContent = '';
+    await refreshGmailStatus();
+  });
+
+  function renderCandidates(list) {
+    gmail.candidates = list || [];
+    var card = $('candCard');
+    if (!gmail.candidates.length) { card.style.display = 'none'; return; }
+    card.style.display = 'block';
+    $('candList').innerHTML = gmail.candidates.map(function (c, i) {
+      var f = c.flags || {};
+      var off = f.alreadyActive;
+      var badges = '<span class="badge">' + confLabel(c.confidence) + '</span>';
+      if (c.kind === 'trial_ending') badges += ' <span class="badge trial">試用到期信</span>';
+      if (c.kind === 'price_change') badges += ' <span class="badge trial">價格異動信</span>';
+      if (f.cancelledButCharged) badges += ' <span class="badge due">已取消仍扣款</span>';
+      if (f.priceChanged) badges += ' <span class="badge trial">金額異動</span>';
+      var flagLine = '';
+      if (f.alreadyActive) flagLine = '<div class="cflag">已有使用中的同名訂閱，不重複匯入。</div>';
+      if (f.cancelledButCharged) flagLine += '<div class="cflag">這筆訂閱已取消，但信箱又收到扣款信，請確認是否真的還在扣款。</div>';
+      if (f.priceChanged) flagLine += '<div class="cflag">現有金額 ' + moneyOf({ amount: f.existingAmount, currency: c.currency }) + '，與本次信件金額不同（可能漲價）。</div>';
+      return '<label class="cand' + (off ? ' off' : '') + '">' +
+        '<input type="checkbox" data-cand="' + i + '"' + (off ? ' disabled' : ' checked') + '>' +
+        '<div><div class="cname">' + esc(c.name) + ' ' + badges + '</div>' +
+        '<div class="cmeta">' + moneyOf(c) + '・' + cycleLabel(c.cycle) + '・首次扣款 ' + esc(c.first_billing || '') +
+        (c.status === 'trial' ? '・試用到期 ' + esc(c.trial_end || '') : '') + '</div>' +
+        '<div class="cmeta">信件：' + esc((c.evidence && c.evidence.subject) || '') + '（' + esc((c.evidence && c.evidence.date) || '') + '）</div>' +
+        flagLine + '</div></label>';
+    }).join('');
+  }
+
+  $('gmailScan').addEventListener('click', async function () {
+    var btn = $('gmailScan');
+    btn.disabled = true;
+    btn.textContent = '掃描中…';
+    $('scanSummary').textContent = '正在讀取過去 12 個月的收據信…';
+    $('importResult').textContent = '';
+    try {
+      var r = await fetch('api/gmail/scan', { method: 'POST' });
+      var j = await r.json();
+      if (!j.ok) {
+        $('scanSummary').textContent = '掃描失敗：' + (j.message || j.error);
+        renderCandidates([]);
+        return;
+      }
+      $('scanSummary').textContent = '掃了 ' + j.scanned + ' 封收據信，辨識出 ' + j.matched + ' 筆' +
+        (j.dupCount ? '（同月重複 ' + j.dupCount + ' 封已合併）' : '') + '。';
+      renderCandidates(j.candidates || []);
+      var up = $('unparsedCard');
+      if (j.unparsed && j.unparsed.length) {
+        up.style.display = 'block';
+        $('unparsedList').innerHTML = j.unparsed.map(function (u) {
+          return '<div style="padding:4px 0">・' + esc(u.subject || '(無主旨)') + '（' + esc(u.date || '') + '）</div>';
+        }).join('');
+      } else {
+        up.style.display = 'none';
+      }
+    } catch (e) {
+      $('scanSummary').textContent = '掃描失敗，請稍後再試。';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '開始掃描';
+    }
+  });
+
+  $('gmailImport').addEventListener('click', async function () {
+    var items = [];
+    document.querySelectorAll('#candList [data-cand]').forEach(function (cb) {
+      if (cb.checked && !cb.disabled) items.push(gmail.candidates[+cb.dataset.cand]);
+    });
+    if (!items.length) { alert('請先勾選要匯入的項目'); return; }
+    var btn = $('gmailImport');
+    btn.disabled = true;
+    btn.textContent = '匯入中…';
+    try {
+      var r = await fetch('api/gmail/import', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items: items })
+      });
+      var j = await r.json();
+      if (!j.ok) { $('importResult').textContent = '匯入失敗：' + (j.error || '未知錯誤'); return; }
+      var msg = '匯入 ' + j.imported.length + ' 筆';
+      if (j.skipped.length) {
+        msg += '；跳過 ' + j.skipped.length + ' 筆（' +
+          j.skipped.map(function (s) { return s.name + '：' + s.reason; }).join('、') + '）';
+      }
+      $('importResult').textContent = msg + '。';
+      await load();
+      renderCandidates([]);
+      $('scanSummary').textContent = '';
+    } catch (e) {
+      $('importResult').textContent = '匯入失敗，請稍後再試。';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '確認匯入已勾選';
+    }
+  });
+
   /* ---- 總渲染 ---- */
   function renderAll() {
     renderHome();
@@ -405,4 +544,6 @@
 
   // 初始載入
   load();
+  refreshGmailStatus();
+  if (location.hash === '#scan') switchView('view-scan');
 })();

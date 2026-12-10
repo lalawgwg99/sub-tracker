@@ -148,6 +148,18 @@ form.f textarea { resize: vertical; min-height: 56px; }
 .cal-grid .day .nm { font-size: 9px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .guide h4 { margin: 14px 0 6px; font-size: 15px; }
+
+/* Gmail 掃描候選清單 */
+.cand {
+  display: flex; gap: 10px; align-items: flex-start;
+  padding: 10px 0; border-bottom: 1px solid var(--line);
+}
+.cand:last-child { border-bottom: 0; }
+.cand input[type="checkbox"] { width: 22px; height: 22px; margin-top: 2px; flex: none; }
+.cand .cname { font-weight: 700; font-size: 15px; }
+.cand .cmeta { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.cand .cflag { font-size: 12px; color: var(--warn); margin-top: 2px; }
+.cand.off { opacity: 0.55; }
 .guide ol { margin: 4px 0 12px; padding-left: 20px; font-size: 14px; }
 .guide li { margin-bottom: 4px; }
 

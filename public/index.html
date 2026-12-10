@@ -59,6 +59,36 @@
     <div class="card guide" id="guideBody"></div>
   </section>
 
+  <!-- Gmail 掃描 -->
+  <section class="view" id="view-scan">
+    <div class="card">
+      <h3>🔍 掃描 Gmail 收據</h3>
+      <div class="muted">唯讀授權，只讀過去 12 個月的收據信，抓出商家、金額、週期與續訂日；<strong>勾選確認後才匯入</strong>，不自動寫入、不存信件全文。</div>
+      <div id="gmailStatus" class="muted" style="margin:10px 0">檢查連接狀態…</div>
+      <div class="btnrow">
+        <button class="primary" id="gmailConnect">① 連接 Gmail</button>
+        <button id="gmailDisconnect" style="display:none">中斷連接</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>② 掃描過去 12 個月</h3>
+      <div class="muted">每次最多掃 100 封收據信（Netflix、Spotify、Apple、Google、Disney+、KKBOX、iCloud+、ChatGPT、Xbox、任天堂、中華電信等）。</div>
+      <div style="margin-top:10px"><button class="primary block" id="gmailScan" disabled>開始掃描</button></div>
+      <div id="scanSummary" class="muted" style="margin-top:8px"></div>
+    </div>
+    <div class="card" id="candCard" style="display:none">
+      <h3>③ 確認匯入</h3>
+      <div class="muted" style="margin-bottom:6px">只匯入有勾選的項目；已有訂閱的不會重複匯入。</div>
+      <div id="candList"></div>
+      <div style="margin-top:12px"><button class="primary block" id="gmailImport">確認匯入已勾選</button></div>
+      <div id="importResult" class="muted" style="margin-top:8px"></div>
+    </div>
+    <div class="card" id="unparsedCard" style="display:none">
+      <h3>未辨識的信件</h3>
+      <div id="unparsedList" class="muted"></div>
+    </div>
+  </section>
+
   <!-- 新增/編輯 -->
   <section class="view" id="view-form">
     <div class="card">
@@ -124,6 +154,7 @@
   <button data-view="view-list"><span class="ico">📝</span>清單</button>
   <button data-view="view-cal"><span class="ico">📅</span>月曆</button>
   <button data-view="view-guide"><span class="ico">❓</span>取消指南</button>
+  <button data-view="view-scan"><span class="ico">🔍</span>掃描</button>
   <button data-view="view-form"><span class="ico">＋</span>新增</button>
 </nav>
 

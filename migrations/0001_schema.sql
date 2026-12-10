@@ -18,3 +18,18 @@ CREATE TABLE IF NOT EXISTS subs (
   updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_subs_status ON subs(status);
+
+-- Gmail 掃描 v2（正式環境由 functions/gmail-store.js 的 ensureGmailSchema() 自動建表；
+-- subs 的 source / source_ref 由該函數以 ALTER TABLE 補欄位，已存在時忽略）
+CREATE TABLE IF NOT EXISTS gmail_accounts (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  email TEXT NOT NULL DEFAULT '',
+  refresh_token_enc TEXT NOT NULL,
+  iv TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS gmail_oauth_state (
+  state TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL
+);
