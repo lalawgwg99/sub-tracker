@@ -21,7 +21,13 @@ fi
 mkdir -p "$OUT_DIR" || { echo "失敗：建不出備份目錄 $OUT_DIR" >&2; exit 2; }
 
 # -f：HTTP 4xx/5xx 就失敗，不要把錯誤頁存成備份假裝成功
-if ! curl -fsSL -H "Authorization: Bearer $BACKUP_TOKEN" "$BACKUP_URL" -o "$OUT_FILE"; then
+# Access 擋在前面：有設 CF_ACCESS_CLIENT_ID/SECRET 時一併帶上 Service Token，
+# 沒有（例如本機測試 stub）就不帶。
+ACCESS_HEADERS=()
+if [ -n "${CF_ACCESS_CLIENT_ID:-}" ] && [ -n "${CF_ACCESS_CLIENT_SECRET:-}" ]; then
+  ACCESS_HEADERS=(-H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET")
+fi
+if ! curl -fsSL "${ACCESS_HEADERS[@]}" -H "Authorization: Bearer $BACKUP_TOKEN" "$BACKUP_URL" -o "$OUT_FILE"; then
   echo "失敗：備份端點呼叫失敗（$BACKUP_URL），檔案未存。" >&2
   rm -f "$OUT_FILE"
   exit 1
