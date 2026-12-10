@@ -124,7 +124,19 @@ details.fold > summary {
 }
 details.fold > summary::-webkit-details-marker { display: none; }
 details.fold > summary .chev { font-size: 12px; color: var(--muted); font-weight: 400; }
+details.fold > summary::after {
+  content: "⌄"; font-size: 16px; color: var(--muted); line-height: 1;
+  transition: transform 200ms ease-out;
+}
+details.fold[open] > summary::after { transform: rotate(180deg); }
 details.fold .fold-body { padding: 0 0 24px; }
+details.fold[open] .fold-body { animation: fold-in 200ms ease-out; }
+details.row-detail summary::after {
+  content: "⌄"; font-size: 16px; color: var(--muted); line-height: 1;
+  transition: transform 200ms ease-out;
+}
+details.row-detail[open] summary::after { transform: rotate(180deg); }
+details.row-detail[open] .detail-body { animation: fold-in 200ms ease-out; }
 
 /* 數字與文字 */
 .muted { color: var(--muted); font-size: 13px; }
@@ -136,7 +148,9 @@ strong { font-weight: 700; }
 button {
   font-family: inherit; background: none; border: 0; color: var(--ink);
   font-size: 14px; cursor: pointer; padding: 0;
+  transition: transform 150ms ease-out, background-color 150ms ease-out, color 150ms ease-out, opacity 150ms ease-out;
 }
+button:active { transform: scale(0.97); }
 button.text-btn { color: var(--ink); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 button.text-btn.red { color: var(--red); }
 button.text-btn:disabled { opacity: 0.4; text-decoration: none; cursor: default; }
@@ -172,12 +186,14 @@ form.f .warn-line { font-size: 13px; color: var(--red); margin: 6px 0 0; }
 .chips button {
   font-size: 13px; padding: 8px 12px; min-height: 44px;
   border: 1px solid var(--line); border-radius: 999px; background: var(--surface);
+  transition: background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out;
 }
 .chips button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .seg { display: flex; gap: 8px; flex-wrap: wrap; }
 .seg button {
   border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px;
   font-size: 14px; min-height: 44px; background: var(--surface);
+  transition: background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out;
 }
 .seg button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 
@@ -238,6 +254,7 @@ nav.tabbar button {
   font-size: 12px; color: var(--muted);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
   min-height: 44px;
+  transition: color 150ms ease-out;
 }
 nav.tabbar button svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 nav.tabbar button.on { color: var(--ink); font-weight: 700; }
@@ -245,6 +262,7 @@ nav.tabbar button.on { color: var(--ink); font-weight: 700; }
 /* 功能性動畫三種，皆 ≤200ms */
 @keyframes num-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes row-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes fold-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
 
 /* 系統減動效：動畫全部關掉 */
 @media (prefers-reduced-motion: reduce) {
