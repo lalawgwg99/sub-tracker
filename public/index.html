@@ -20,6 +20,7 @@
       <p class="hero-label">本月待繳總額</p>
       <h2 class="hero-total" id="statTotal">–</h2>
       <p class="hero-sub" id="statPaidLine">載入中…</p>
+      <p class="hero-sub" id="statYearLine">今年預估總支出 –</p>
     </div>
     <div id="homeBanner" class="small" style="margin:24px 0 0"></div>
     <h2 class="sec-title">今天＋7 天內</h2>
@@ -61,7 +62,26 @@
       <div class="fold-body">
         <div class="muted">下月預估 <strong id="statNextMonth" style="color:var(--ink)">–</strong></div>
         <div id="catBars" style="margin-top:12px"><div class="muted">載入中…</div></div>
-        <div class="foot-note">USD 以 1:32 換算台幣；年繳以月平均計入。數字為估算。</div>
+        <div class="muted" style="margin-top:20px">年度總計 <strong id="statYearTotal" style="color:var(--ink)">–</strong></div>
+        <div id="catBarsYear" style="margin-top:12px"><div class="muted">載入中…</div></div>
+        <div class="foot-note">USD 以 1:32 換算台幣；年繳以月平均計入。數字為估算。年度算法：年繳取原價，其餘月平均 ×12；分期取剩餘總額。各分類年總額加總＝年度總計。</div>
+      </div>
+    </details>
+
+    <details class="fold" id="foldExport">
+      <summary>匯出與行事曆 <span class="chev">CSV · JSON · .ics</span></summary>
+      <div class="fold-body">
+        <p class="muted" style="margin-top:0">行事曆：用手機行事曆訂閱，扣款日前一天提醒；不用交出行事曆帳號密碼。</p>
+        <div class="btnrow">
+          <button class="primary" id="calWebcalBtn">訂閱行事曆</button>
+          <button class="ghost" id="calDownloadBtn">下載 .ics</button>
+        </div>
+        <p class="muted" style="margin-top:20px">匯出：把目前清單存成檔案，換手機、備份都方便。</p>
+        <div class="btnrow">
+          <button class="ghost" id="exportCsvBtn">匯出 CSV</button>
+          <button class="ghost" id="exportJsonBtn">匯出 JSON</button>
+        </div>
+        <p class="foot-note">匯出在你的手機／電腦上直接產生檔案，不經過伺服器。</p>
       </div>
     </details>
 

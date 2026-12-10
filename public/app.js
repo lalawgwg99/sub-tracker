@@ -8,7 +8,19 @@
 
   var state = { subs: [], calY: 0, calM: 0, editingId: null, type: 'subscription' };
 
-  /* ---- 預設快速帶入（§14 第一版） ---- */
+  /* ---- 預設快速帶入（§14 第一版 17 個；第二批擴到 61 個） ----
+   * 價格鐵律：只寫已核實的價。核實來源：規劃書 §12／§14 寫過的（Netflix 390、
+   * Spotify 149、YouTube Premium 199、iCloud+ 90、Google One 100GB 65、Disney+ 270、
+   * KKBOX 149、好市多金星 1,500／黑鑽 3,000），其餘為 2026-12-10 搜尋核實的台灣官網價
+   * （Apple Music 165、Apple TV+ 250、Apple One 個人 390／家庭 490、Apple Arcade 220、
+   * iCloud+ 50GB 30、HBO Max 標準 220、Prime Video 169、愛奇藝 240、friDay 影音 199、
+   * KKTV 149、MyVideo 250、CATCHPLAY+ 199、ChatGPT Plus 690、ChatGPT Go 270、
+   * Claude Pro US$20、Google AI Pro 650、Canva Pro 450、Notion Plus US$12、
+   * Gamma Plus 年繳 US$108、Microsoft 365 個人版年繳 3,090、Xbox Game Pass Ultimate 449／
+   * Essential 259、PC Game Pass 339、PS Plus 基本年繳 2,068、NSO 年繳 599／擴充包 1,279）。
+   * 沒核實的（Dropbox、Adobe CC、Figma、Zoom、LINE MUSIC、Amazon Prime、健身房、電信、
+   * Duolingo、NordVPN、1Password）不編價格，金額留空、標「金額自填」，使用者照帳單填。
+   * 絕不拿 subtracker.io 的美元價當台幣價。 */
   var PRESETS = [
     { name: 'Netflix', amount: 390, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '影音' },
     { name: 'Spotify', amount: 149, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '音樂' },
@@ -17,6 +29,50 @@
     { name: 'Google One 100GB', amount: 65, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '雲端' },
     { name: 'Disney+', amount: 270, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '影音' },
     { name: 'KKBOX', amount: 149, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '音樂' },
+    { name: 'Apple Music', amount: 165, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '音樂' },
+    { name: 'Apple TV+', amount: 250, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '影音' },
+    { name: 'Apple One 個人', amount: 390, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '影音' },
+    { name: 'Apple One 家庭', amount: 490, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '影音' },
+    { name: 'Apple Arcade', amount: 220, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '遊戲' },
+    { name: 'iCloud+ 50GB', amount: 30, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '雲端' },
+    { name: 'HBO Max 標準', amount: 220, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '影音' },
+    { name: 'Prime Video', amount: 169, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '影音' },
+    { name: '愛奇藝', amount: 240, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '影音' },
+    { name: 'friDay 影音', amount: 199, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '影音' },
+    { name: 'KKTV', amount: 149, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '影音' },
+    { name: 'MyVideo', amount: 250, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '影音' },
+    { name: 'CATCHPLAY+', amount: 199, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '影音' },
+    { name: 'LINE MUSIC', type: 'subscription', cycle: 'monthly', category: '音樂' },
+    { name: 'ChatGPT Plus', amount: 690, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '工具' },
+    { name: 'ChatGPT Go', amount: 270, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '工具' },
+    { name: 'Claude Pro', amount: 20, currency: 'USD', type: 'subscription', cycle: 'monthly', category: '工具' },
+    { name: 'Google AI Pro', amount: 650, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '工具' },
+    { name: 'Canva Pro', amount: 450, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '工具' },
+    { name: 'Notion Plus', amount: 12, currency: 'USD', type: 'subscription', cycle: 'monthly', category: '工具' },
+    { name: 'Gamma Plus', amount: 108, currency: 'USD', type: 'subscription', cycle: 'yearly', category: '工具' },
+    { name: 'Microsoft 365 個人版', amount: 3090, currency: 'TWD', type: 'subscription', cycle: 'yearly', category: '工具' },
+    { name: 'Adobe CC', type: 'subscription', cycle: 'monthly', category: '工具' },
+    { name: 'Figma', type: 'subscription', cycle: 'monthly', category: '工具' },
+    { name: 'Zoom', type: 'subscription', cycle: 'monthly', category: '工具' },
+    { name: 'Dropbox', type: 'subscription', cycle: 'monthly', category: '雲端' },
+    { name: 'Google One 2TB', type: 'subscription', cycle: 'monthly', category: '雲端' },
+    { name: 'Xbox Game Pass Ultimate', amount: 449, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '遊戲' },
+    { name: 'Xbox Game Pass Essential', amount: 259, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '遊戲' },
+    { name: 'PC Game Pass', amount: 339, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '遊戲' },
+    { name: 'PS Plus 基本', amount: 2068, currency: 'TWD', type: 'subscription', cycle: 'yearly', category: '遊戲' },
+    { name: 'Nintendo Switch Online', amount: 599, currency: 'TWD', type: 'subscription', cycle: 'yearly', category: '遊戲' },
+    { name: 'Nintendo Switch Online＋擴充包', amount: 1279, currency: 'TWD', type: 'subscription', cycle: 'yearly', category: '遊戲' },
+    { name: '好市多金星', amount: 1500, currency: 'TWD', type: 'subscription', cycle: 'yearly', category: '購物會員' },
+    { name: '好市多黑鑽', amount: 3000, currency: 'TWD', type: 'subscription', cycle: 'yearly', category: '購物會員' },
+    { name: 'Amazon Prime', type: 'subscription', cycle: 'yearly', category: '購物會員' },
+    { name: '健身工廠', type: 'bill', payment_mode: 'auto', cycle: 'monthly', category: '健身' },
+    { name: 'World Gym', type: 'bill', payment_mode: 'auto', cycle: 'monthly', category: '健身' },
+    { name: '中華電信', type: 'bill', payment_mode: 'manual', cycle: 'monthly', category: '其他', floating: true },
+    { name: '遠傳電信', type: 'bill', payment_mode: 'manual', cycle: 'monthly', category: '其他', floating: true },
+    { name: '台灣大哥大', type: 'bill', payment_mode: 'manual', cycle: 'monthly', category: '其他', floating: true },
+    { name: 'Duolingo', type: 'subscription', cycle: 'monthly', category: '教育' },
+    { name: 'NordVPN', type: 'subscription', cycle: 'monthly', category: '工具' },
+    { name: '1Password', type: 'subscription', cycle: 'monthly', category: '工具' },
     { name: '房租', type: 'bill', payment_mode: 'manual', cycle: 'monthly', category: '住' },
     { name: '管理費', type: 'bill', payment_mode: 'manual', cycle: 'monthly', category: '住' },
     { name: '水費', type: 'bill', payment_mode: 'manual', cycle: 'bimonthly', category: '其他', floating: true },
@@ -28,7 +84,7 @@
     { name: '托育費', type: 'bill', payment_mode: 'manual', cycle: 'monthly', category: '教育' },
     { name: '才藝班月繳', type: 'bill', payment_mode: 'manual', cycle: 'monthly', category: '教育' }
   ];
-  var FLOATING_NAMES = ['水費', '電費', '瓦斯費', '手機費'];
+  var FLOATING_NAMES = ['水費', '電費', '瓦斯費', '手機費', '中華電信', '遠傳電信', '台灣大哥大'];
 
   /* ---- 取消指南：原有 7 家＋AI 訂閱文字路徑（§5） ---- */
   var GUIDE = [
@@ -238,6 +294,8 @@
     var monthDue = monthTotal - monthPaid;
     $('statTotal').textContent = twd(monthDue);
     $('statPaidLine').innerHTML = '本月總額 <b>' + twd(monthTotal) + '</b> · 已扣 <b>' + twd(monthPaid) + '</b>';
+    // 第二批：今年預估總支出＝年繳取原價，其餘每月平均 ×12（見 logic.js annualTotal）；分期取剩餘總額
+    $('statYearLine').innerHTML = '今年預估總支出 <b>' + twd(L.annualTotal(live)) + '</b> <span class="muted">（年繳取原價，其餘月平均 ×12）</span>';
 
     var due = L.getDue(state.subs, today);
     var banner = '';
@@ -484,7 +542,8 @@
   $('f_status').addEventListener('change', toggleFormParts);
 
   $('presetChips').innerHTML = PRESETS.map(function (p, i) {
-    return '<button type="button" data-preset="' + i + '">' + esc(p.name) + (p.amount ? ' ' + p.amount : '') + '</button>';
+    return '<button type="button" data-preset="' + i + '">' + esc(p.name) +
+      (p.amount ? ' ' + p.amount : ' 金額自填') + '</button>';
   }).join('');
   document.querySelectorAll('#presetChips [data-preset]').forEach(function (b) {
     b.addEventListener('click', function () {
@@ -498,6 +557,11 @@
       $('f_payment_mode').value = p.payment_mode || 'auto';
       if (!$('f_first_billing').value) $('f_first_billing').value = L.todayStr();
       updateAmountHint();
+      if (!p.amount) {
+        var hint = $('amountHint');
+        hint.style.display = 'block';
+        hint.textContent = '此服務價格未核實，請照你的帳單填金額，不要用別人的價格表硬套。';
+      }
       toggleFormParts();
     });
   });
@@ -680,6 +744,24 @@
           '<div class="track"><div class="fill" style="width:' + pct + '%"></div></div></div>';
       }).join('');
     }
+
+    // 第二批：年度 breakdown（各分類年總額；加總＝年度總計，與首頁今年預估總支出同一算法）
+    var yearCats = L.annualByCategory(live);
+    var yearEntries = Object.keys(yearCats).map(function (k) { return [k, yearCats[k]]; })
+      .sort(function (a, b) { return b[1] - a[1]; });
+    var yearTotal = L.annualTotal(live);
+    $('statYearTotal').textContent = twd(yearTotal);
+    var yb = $('catBarsYear');
+    if (!yearEntries.length) {
+      yb.innerHTML = '<div class="muted">尚無資料</div>';
+    } else {
+      var ymax = yearEntries[0][1] || 1;
+      yb.innerHTML = yearEntries.map(function (e) {
+        var pct = Math.max(4, Math.round(e[1] / ymax * 100));
+        return '<div class="bar"><div class="blabel"><span>' + esc(e[0]) + '</span><span>' + twd(e[1]) + '/年</span></div>' +
+          '<div class="track"><div class="fill" style="width:' + pct + '%"></div></div></div>';
+      }).join('');
+    }
   }
 
   /* ---- 取消指南 ---- */
@@ -831,6 +913,73 @@
       btn.textContent = '確認匯入已勾選';
     }
   });
+
+  /* ---- 匯出與行事曆（第二批） ---- */
+  function downloadFile(filename, content, mime) {
+    var blob = new Blob([content], { type: mime });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  function csvCell(v) {
+    var s = String(v == null ? '' : v);
+    return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+
+  // 匯出 CSV：欄位 名稱、類型、金額、幣別、週期、下次扣款日、狀態、來源；
+  // 前端直接從已載入的清單產生檔案下載，不經後端；BOM 讓 Excel 直接認繁中
+  function exportCSV() {
+    var today = L.todayStr();
+    var head = ['名稱', '類型', '金額', '幣別', '週期', '下次扣款日', '狀態', '來源'];
+    var lines = [head.map(csvCell).join(',')];
+    state.subs.forEach(function (s) {
+      var nd = L.nextDueDate(s, today) || '';
+      lines.push([s.name, typeLabel(s.type), s.amount, s.currency, cycleLabel(s.cycle), nd, statusLabel(s.status), sourceLabel(s.source)].map(csvCell).join(','));
+    });
+    downloadFile('subscriptions.csv', '\uFEFF' + lines.join('\r\n'), 'text/csv;charset=utf-8');
+  }
+
+  function exportJSON() {
+    var today = L.todayStr();
+    var rows = state.subs.map(function (s) {
+      return {
+        name: s.name, type: s.type, amount: s.amount, currency: s.currency,
+        cycle: s.cycle, nextDue: L.nextDueDate(s, today) || null,
+        status: s.status, source: s.source || 'manual'
+      };
+    });
+    downloadFile('subscriptions.json', JSON.stringify(rows, null, 2), 'application/json;charset=utf-8');
+  }
+
+  // 行事曆訂閱連結：webcal:// 開頭，iPhone、Google、Outlook 都能訂；不存任何行事曆帳號密碼
+  function calendarUrl() {
+    return 'webcal://' + location.host + '/api/calendar.ics';
+  }
+
+  $('calWebcalBtn').addEventListener('click', function () {
+    location.href = calendarUrl();
+  });
+
+  $('calDownloadBtn').addEventListener('click', async function () {
+    try {
+      var r = await fetch('api/calendar.ics');
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      var text = await r.text();
+      downloadFile('subscriptions.ics', text, 'text/calendar;charset=utf-8');
+    } catch (e) {
+      // 後端未備妥時直接開連結下載（瀏覽器會用 Content-Disposition 存檔）
+      location.href = 'api/calendar.ics';
+    }
+  });
+
+  $('exportCsvBtn').addEventListener('click', exportCSV);
+  $('exportJsonBtn').addEventListener('click', exportJSON);
 
   /* ---- 一鍵刪除全部資料（§4） ---- */
   $('deleteAllBtn').addEventListener('click', async function () {

@@ -294,6 +294,107 @@
     return sub.paid_at >= ld;
   }
 
+  /* ---- 年度總額（第二批）：年繳取原價（不 ×12），其餘取每月平均 ×12；
+   * 分期是有限期數，取剩餘總額（不是每年都繳）。
+   * 回傳原幣別金額；換算台幣用 annualTWD。 ---- */
+  function annualAmount(sub) {
+    if (isInstallment(sub)) {
+      return installmentSummary(sub).remainingAmount;
+    }
+    if (sub.cycle === 'yearly') return Number(sub.amount || 0);
+    return monthlyAvg(sub) * 12;
+  }
+
+  function annualTWD(sub) {
+    return toTWD(annualAmount(sub), sub.currency);
+  }
+
+  // 使用中訂閱的今年預估總支出（TWD，四捨五入到整數元）
+  function annualTotal(subs) {
+    var sum = 0;
+    (subs || []).forEach(function (s) {
+      if (isLive(s)) sum += annualTWD(s);
+    });
+    return Math.round(sum);
+  }
+
+  // 各分類的年度總額（TWD），key 為分類名稱；各分類加總＝annualTotal
+  function annualByCategory(subs) {
+    var out = {};
+    (subs || []).forEach(function (s) {
+      if (!isLive(s)) return;
+      var c = s.category || '未分類';
+      out[c] = (out[c] || 0) + annualTWD(s);
+    });
+    Object.keys(out).forEach(function (k) { out[k] = Math.round(out[k]); });
+    return out;
+  }
+
+  /* ---- 行事曆 .ics（第二批）：純函數，產生 RFC 5545 行事曆文字 ----
+   * 每筆使用中訂閱一個 VEVENT：DTSTART 為下次扣款日（全日事件，不綁時區），
+   * SUMMARY 含名稱＋金額，VALARM 提前 1 天提醒。不含任何帳號密碼。
+   * 每行最多 75 個八位元組，超過就折行（續行以 CRLF + 空白開始）。 */
+  function icsEscape(s) {
+    return String(s == null ? '' : s)
+      .replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,')
+      .replace(/\r\n|\r|\n/g, '\\n');
+  }
+
+  function icsByteLen(str) {
+    if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(str).length;
+    var n = 0;
+    for (var i = 0; i < str.length; i++) {
+      var c = str.charCodeAt(i);
+      n += c < 128 ? 1 : c < 2048 ? 2 : 3;
+    }
+    return n;
+  }
+
+  function icsFold(line) {
+    var out = [], cur = '', curBytes = 0;
+    for (var i = 0; i < line.length; i++) {
+      var ch = line[i], cb = icsByteLen(ch);
+      if (curBytes + cb > 75 && cur !== '') { out.push(cur); cur = ' '; curBytes = 1; }
+      cur += ch; curBytes += cb;
+    }
+    if (cur !== '') out.push(cur);
+    return out.join('\r\n');
+  }
+
+  function icsDate(dateStr) { return String(dateStr || '').replace(/-/g, ''); }
+
+  function buildICS(subs, today) {
+    today = today || todayStr();
+    var stamp = icsDate(today) + 'T000000Z';
+    var raw = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//訂閱管家//訂閱行事曆//ZH', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
+    var idx = 0;
+    (subs || []).forEach(function (sub) {
+      if (!sub || !isLive(sub)) return;
+      var nd = nextDueDate(sub, today);
+      if (!nd) return; // 分期已繳完
+      idx++;
+      var amt = sub.currency === 'USD' ? 'US$' + Number(dueAmount(sub)) : 'NT$' + fmtNum(dueAmount(sub));
+      var desc = '下次繳費 ' + nd + '・' +
+        ({ weekly: '每週', monthly: '每月', bimonthly: '每 2 個月', quarterly: '每季', halfyear: '每半年', yearly: '每年', custom: '自訂天數' }[sub.cycle] || '每月') +
+        (sub.payment_mode === 'manual' ? '・手動繳' : '・自動扣');
+      if (isInstallment(sub)) desc += '・' + installmentText(sub);
+      raw.push('BEGIN:VEVENT');
+      raw.push('UID:sub-tracker-' + idx + '-' + icsDate(nd) + '@sub-tracker');
+      raw.push('DTSTAMP:' + stamp);
+      raw.push('DTSTART;VALUE=DATE:' + icsDate(nd));
+      raw.push('SUMMARY:' + icsEscape(sub.name + ' ' + amt));
+      raw.push('DESCRIPTION:' + icsEscape(desc));
+      raw.push('BEGIN:VALARM');
+      raw.push('TRIGGER:-P1D');
+      raw.push('ACTION:DISPLAY');
+      raw.push('DESCRIPTION:' + icsEscape('明天要繳 ' + sub.name + ' ' + amt));
+      raw.push('END:VALARM');
+      raw.push('END:VEVENT');
+    });
+    raw.push('END:VCALENDAR');
+    return raw.map(icsFold).join('\r\n') + '\r\n';
+  }
+
   /* 到期判斷（純函數，供 /api/due 與前端共用）
    * 回傳 { dueSoon, trialEnding, remindNow, overdue }
    * dueSoon：逾期＋7 天內到期（含今天），按日期排（逾期最先）
@@ -371,6 +472,11 @@
     nextDueDate: nextDueDate,
     lastDueDate: lastDueDate,
     isPaidThisPeriod: isPaidThisPeriod,
+    annualAmount: annualAmount,
+    annualTWD: annualTWD,
+    annualTotal: annualTotal,
+    annualByCategory: annualByCategory,
+    buildICS: buildICS,
     getDue: getDue
   };
 });
