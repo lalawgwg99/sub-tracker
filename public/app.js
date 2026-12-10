@@ -8,82 +8,6 @@
 
   var state = { subs: [], calY: 0, calM: 0, editingId: null, type: 'subscription' };
 
-  /* ---- 預設快速帶入（§14 第一版 17 個；第二批擴到 61 個） ----
-   * 價格鐵律：只寫已核實的價。核實來源：規劃書 §12／§14 寫過的（Netflix 390、
-   * Spotify 149、YouTube Premium 199、iCloud+ 90、Google One 100GB 65、Disney+ 270、
-   * KKBOX 149、好市多金星 1,500／黑鑽 3,000），其餘為 2026-12-10 搜尋核實的台灣官網價
-   * （Apple Music 165、Apple TV+ 250、Apple One 個人 390／家庭 490、Apple Arcade 220、
-   * iCloud+ 50GB 30、HBO Max 標準 220、Prime Video 169、愛奇藝 240、friDay 影音 199、
-   * KKTV 149、MyVideo 250、CATCHPLAY+ 199、ChatGPT Plus 690、ChatGPT Go 270、
-   * Claude Pro US$20、Google AI Pro 650、Canva Pro 450、Notion Plus US$12、
-   * Gamma Plus 年繳 US$108、Microsoft 365 個人版年繳 3,090、Xbox Game Pass Ultimate 449／
-   * Essential 259、PC Game Pass 339、PS Plus 基本年繳 2,068、NSO 年繳 599／擴充包 1,279）。
-   * 沒核實的（Dropbox、Adobe CC、Figma、Zoom、LINE MUSIC、Amazon Prime、健身房、電信、
-   * Duolingo、NordVPN、1Password）不編價格，金額留空、標「金額自填」，使用者照帳單填。
-   * 絕不拿 subtracker.io 的美元價當台幣價。 */
-  var PRESETS = [
-    { name: 'Netflix', amount: 390, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '影音' },
-    { name: 'Spotify', amount: 149, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '音樂' },
-    { name: 'YouTube Premium', amount: 199, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '影音' },
-    { name: 'iCloud+', amount: 90, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '雲端' },
-    { name: 'Google One 100GB', amount: 65, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '雲端' },
-    { name: 'Disney+', amount: 270, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '影音' },
-    { name: 'KKBOX', amount: 149, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '音樂' },
-    { name: 'Apple Music', amount: 165, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '音樂' },
-    { name: 'Apple TV+', amount: 250, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '影音' },
-    { name: 'Apple One 個人', amount: 390, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '影音' },
-    { name: 'Apple One 家庭', amount: 490, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '影音' },
-    { name: 'Apple Arcade', amount: 220, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '遊戲' },
-    { name: 'iCloud+ 50GB', amount: 30, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '雲端' },
-    { name: 'HBO Max 標準', amount: 220, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '影音' },
-    { name: 'Prime Video', amount: 169, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '影音' },
-    { name: '愛奇藝', amount: 240, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '影音' },
-    { name: 'friDay 影音', amount: 199, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '影音' },
-    { name: 'KKTV', amount: 149, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '影音' },
-    { name: 'MyVideo', amount: 250, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '影音' },
-    { name: 'CATCHPLAY+', amount: 199, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '影音' },
-    { name: 'LINE MUSIC', type: 'subscription', cycle: 'monthly', category: '音樂' },
-    { name: 'ChatGPT Plus', amount: 690, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '工具' },
-    { name: 'ChatGPT Go', amount: 270, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '工具' },
-    { name: 'Claude Pro', amount: 20, currency: 'USD', type: 'subscription', cycle: 'monthly', category: '工具' },
-    { name: 'Google AI Pro', amount: 650, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '工具' },
-    { name: 'Canva Pro', amount: 450, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '工具' },
-    { name: 'Notion Plus', amount: 12, currency: 'USD', type: 'subscription', cycle: 'monthly', category: '工具' },
-    { name: 'Gamma Plus', amount: 108, currency: 'USD', type: 'subscription', cycle: 'yearly', category: '工具' },
-    { name: 'Microsoft 365 個人版', amount: 3090, currency: 'TWD', type: 'subscription', cycle: 'yearly', category: '工具' },
-    { name: 'Adobe CC', type: 'subscription', cycle: 'monthly', category: '工具' },
-    { name: 'Figma', type: 'subscription', cycle: 'monthly', category: '工具' },
-    { name: 'Zoom', type: 'subscription', cycle: 'monthly', category: '工具' },
-    { name: 'Dropbox', type: 'subscription', cycle: 'monthly', category: '雲端' },
-    { name: 'Google One 2TB', type: 'subscription', cycle: 'monthly', category: '雲端' },
-    { name: 'Xbox Game Pass Ultimate', amount: 449, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '遊戲' },
-    { name: 'Xbox Game Pass Essential', amount: 259, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '遊戲' },
-    { name: 'PC Game Pass', amount: 339, currency: 'TWD', type: 'subscription', cycle: 'monthly', category: '遊戲' },
-    { name: 'PS Plus 基本', amount: 2068, currency: 'TWD', type: 'subscription', cycle: 'yearly', category: '遊戲' },
-    { name: 'Nintendo Switch Online', amount: 599, currency: 'TWD', type: 'subscription', cycle: 'yearly', category: '遊戲' },
-    { name: 'Nintendo Switch Online＋擴充包', amount: 1279, currency: 'TWD', type: 'subscription', cycle: 'yearly', category: '遊戲' },
-    { name: '好市多金星', amount: 1500, currency: 'TWD', type: 'subscription', cycle: 'yearly', category: '購物會員' },
-    { name: '好市多黑鑽', amount: 3000, currency: 'TWD', type: 'subscription', cycle: 'yearly', category: '購物會員' },
-    { name: 'Amazon Prime', type: 'subscription', cycle: 'yearly', category: '購物會員' },
-    { name: '健身工廠', type: 'bill', payment_mode: 'auto', cycle: 'monthly', category: '健身' },
-    { name: 'World Gym', type: 'bill', payment_mode: 'auto', cycle: 'monthly', category: '健身' },
-    { name: '中華電信', type: 'bill', payment_mode: 'manual', cycle: 'monthly', category: '其他', floating: true },
-    { name: '遠傳電信', type: 'bill', payment_mode: 'manual', cycle: 'monthly', category: '其他', floating: true },
-    { name: '台灣大哥大', type: 'bill', payment_mode: 'manual', cycle: 'monthly', category: '其他', floating: true },
-    { name: 'Duolingo', type: 'subscription', cycle: 'monthly', category: '教育' },
-    { name: 'NordVPN', type: 'subscription', cycle: 'monthly', category: '工具' },
-    { name: '1Password', type: 'subscription', cycle: 'monthly', category: '工具' },
-    { name: '房租', type: 'bill', payment_mode: 'manual', cycle: 'monthly', category: '住' },
-    { name: '管理費', type: 'bill', payment_mode: 'manual', cycle: 'monthly', category: '住' },
-    { name: '水費', type: 'bill', payment_mode: 'manual', cycle: 'bimonthly', category: '其他', floating: true },
-    { name: '電費', type: 'bill', payment_mode: 'manual', cycle: 'bimonthly', category: '其他', floating: true },
-    { name: '瓦斯費', type: 'bill', payment_mode: 'manual', cycle: 'monthly', category: '其他', floating: true },
-    { name: '手機費', type: 'bill', payment_mode: 'manual', cycle: 'monthly', category: '其他', floating: true },
-    { name: '寬頻', type: 'bill', payment_mode: 'auto', cycle: 'monthly', category: '其他' },
-    { name: '健身房月繳', type: 'bill', payment_mode: 'auto', cycle: 'monthly', category: '健身' },
-    { name: '托育費', type: 'bill', payment_mode: 'manual', cycle: 'monthly', category: '教育' },
-    { name: '才藝班月繳', type: 'bill', payment_mode: 'manual', cycle: 'monthly', category: '教育' }
-  ];
   var FLOATING_NAMES = ['水費', '電費', '瓦斯費', '手機費', '中華電信', '遠傳電信', '台灣大哥大'];
 
   /* ---- 取消指南：原有 7 家＋AI 訂閱文字路徑（§5） ---- */
@@ -470,9 +394,10 @@
   }
 
   /* ---- 表單 ---- */
-  function setType(t) {
+  function setType(t, keepCategory) {
     state.type = t;
     $('f_type').value = t;
+    rebuildCategories(t, keepCategory);
     document.querySelectorAll('#typeSeg button').forEach(function (b) {
       b.classList.toggle('on', b.dataset.type === t);
     });
@@ -533,7 +458,6 @@
     $('f_first_billing').value = L.todayStr();
     $('f_status').value = 'active';
     $('f_trial_end').value = '';
-    $('f_category').value = '';
     $('f_payment_mode').value = 'auto';
     $('f_tax_year').value = new Date().getFullYear();
     $('f_statement_day').value = '';
@@ -556,37 +480,28 @@
   $('f_cycle').addEventListener('change', toggleFormParts);
   $('f_status').addEventListener('change', toggleFormParts);
 
-  var PRESET_CATS = ['影音', '音樂', '遊戲', '雲端', '工具', '購物會員', '健身', '教育', '住', '其他'];
-  $('presetChips').innerHTML = PRESET_CATS.map(function (cat) {
-    var items = PRESETS.map(function (p, i) { return { p: p, i: i }; })
-      .filter(function (x) { return (x.p.category || '其他') === cat; });
-    if (!items.length) return '';
-    return '<div class="preset-group"><p class="preset-cat">' + cat + '</p><div class="chips">' +
-      items.map(function (x) {
-        return '<button type="button" data-preset="' + x.i + '">' + esc(x.p.name) +
-          (x.p.amount ? ' ' + x.p.amount : ' 金額自填') + '</button>';
-      }).join('') + '</div></div>';
-  }).join('');
-  document.querySelectorAll('#presetChips [data-preset]').forEach(function (b) {
-    b.addEventListener('click', function () {
-      var p = PRESETS[+b.dataset.preset];
-      setType(p.type || 'subscription');
-      $('f_name').value = p.name;
-      $('f_amount').value = p.amount || '';
-      $('f_currency').value = p.currency || 'TWD';
-      $('f_cycle').value = p.cycle || 'monthly';
-      $('f_category').value = p.category || '';
-      $('f_payment_mode').value = p.payment_mode || 'auto';
-      if (!$('f_first_billing').value) $('f_first_billing').value = L.todayStr();
-      updateAmountHint();
-      if (!p.amount) {
-        var hint = $('amountHint');
-        hint.style.display = 'block';
-        hint.textContent = '此服務價格未核實，請照你的帳單填金額，不要用別人的價格表硬套。';
-      }
-      toggleFormParts();
-    });
-  });
+  /* ---- 分類跟著類型走（2026-12-10 榮德訂：快速帶入拿掉，分類做好） ----
+   * 每種「類型」只有自己的分類，沒有「未分類」這種逃生口，新增一定有真分類；
+   * 信用卡沒有分類（它的身份是銀行＋末四碼），選到信用卡就把分類欄藏起來；
+   * 舊資料若帶著不在表裡的分類（例如以前的「住」），編輯時原樣保留、不硬改。 */
+  var CATS_BY_TYPE = {
+    subscription: ['影音', '音樂', '雲端', '遊戲', '工具', '健身', '教育', '購物會員', '其他'],
+    bill: ['水電瓦斯', '電信', '居住', '交通', '醫療', '教育', '其他'],
+    loan_insurance: ['房貸', '車貸', '信貸', '保險', '其他'],
+    tax: ['牌照稅', '燃料費', '房屋稅', '地價稅', '所得稅', '其他']
+  };
+  function rebuildCategories(t, keep) {
+    var sel = $('f_category'), wrap = $('catWrap');
+    if (t === 'credit_card') { wrap.style.display = 'none'; return; }
+    wrap.style.display = '';
+    var cats = CATS_BY_TYPE[t] || ['其他'];
+    var keepVal = keep || sel.value;
+    if (keepVal && cats.indexOf(keepVal) === -1) cats = cats.concat([keepVal]);
+    if (cats.indexOf(keepVal) === -1) keepVal = cats[0];
+    sel.innerHTML = cats.map(function (c) {
+      return '<option' + (c === keepVal ? ' selected' : '') + '>' + c + '</option>';
+    }).join('');
+  }
 
   function openEdit(id) {
     var s = state.subs.find(function (x) { return x.id === id; });
@@ -594,7 +509,7 @@
     state.editingId = id;
     $('formTitle').textContent = '編輯';
     $('f_id').value = s.id;
-    setType(s.type || 'subscription');
+    setType(s.type || 'subscription', s.category || '');
     $('f_name').value = s.name || '';
     $('f_amount').value = s.amount || 0;
     $('f_currency').value = s.currency || 'TWD';
@@ -603,7 +518,7 @@
     $('f_first_billing').value = s.first_billing || L.todayStr();
     $('f_status').value = ['trial', 'active', 'paused'].includes(s.status) ? s.status : 'active';
     $('f_trial_end').value = s.trial_end || '';
-    $('f_category').value = s.category || '';
+    if (s.category) $('f_category').value = s.category;
     $('f_payment_mode').value = s.payment_mode || 'auto';
     $('f_pay_method').value = s.pay_method || '';
     $('f_note').value = s.note || '';
@@ -654,11 +569,11 @@
     };
     if (isTax) {
       body.amount = parseFloat($('f_tax_amount').value) || 0;
-      body.category = '稅費';
     } else {
       body.amount = parseFloat($('f_amount').value) || 0;
     }
     if (isCard) {
+      body.category = '';
       body.statement_day = parseInt($('f_statement_day').value, 10) || null;
       body.due_day = parseInt($('f_due_day').value, 10) || null;
       body.min_payment = $('f_min_payment').value === '' ? null : parseFloat($('f_min_payment').value);

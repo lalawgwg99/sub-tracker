@@ -138,8 +138,6 @@
   <!-- 新增／編輯 -->
   <section class="view" id="view-form">
     <h2 class="sec-title" id="formTitle">新增</h2>
-    <p class="sec-sub">快速帶入：</p>
-    <div class="chips" id="presetChips"></div>
     <form class="f" id="subForm" onsubmit="return false">
       <input type="hidden" id="f_id">
       <label>類型</label>
@@ -247,14 +245,8 @@
       </div>
 
       <div class="grid2">
-        <div><label>分類</label>
-          <select id="f_category">
-            <option value="">未分類</option>
-            <option>影音</option><option>音樂</option><option>雲端</option>
-            <option>遊戲</option><option>健身</option><option>購物會員</option>
-            <option>工具</option><option>住</option><option>交通</option>
-            <option>教育</option><option>醫療</option><option>其他</option>
-          </select>
+        <div id="catWrap"><label>分類</label>
+          <select id="f_category"></select>
         </div>
         <div><label>付款方式備註</label><input id="f_pay_method" placeholder="例：玉山卡" maxlength="50"></div>
       </div>
