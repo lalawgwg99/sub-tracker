@@ -142,6 +142,10 @@ details.row-detail[open] .detail-body { animation: fold-in 200ms ease-out; }
 .muted { color: var(--muted); font-size: 13px; }
 .small { font-size: 12px; color: var(--muted); }
 .foot-note { font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.7; }
+
+/* 頁尾聯絡信箱：純文字連結，不加框、不加卡片 */
+footer.site { max-width: 640px; margin: 0 auto; padding: 0 16px 24px; }
+footer.site a { color: var(--ink); text-underline-offset: 3px; }
 strong { font-weight: 700; }
 
 /* 按鈕：文字按鈕為主；主要動作用墨色填滿（互動區，准框） */
