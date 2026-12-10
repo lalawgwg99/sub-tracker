@@ -63,9 +63,42 @@
 
 用 [cron-job.org](https://cron-job.org)（免費）新增一個排程：
 
-- URL：`https://你的網域/api/due`
-- 頻率：每天一次（建議早上 8 點）
+- URL：`https://你的網域/api/due`（**Header 加 `Authorization: Bearer <DUE_CRON_SECRET>`**；改版後 /api/due 系統模式只認 cron 密鑰）
+- 頻率：每天一次（建議早上 8 點；人多時可改每 30 分鐘打一次，進度存在伺服器、打到 done 為止不會重寄）
 - 有到期項目＋有設 Resend 金鑰 → 自動寄 email；沒設 → 只記錄 JSON
+- 分批：一次最多處理 50 個 user，進度寫 reminder_runs（run_id＝當天日期）；Resend 每天到 90 封就停寄（上限 100 封），沒寄的記 deferred、隔天繼續
+
+## 帳號隔離（Cloudflare Access，2026-12-10 擴充性衝刺）
+
+登入方式：Cloudflare Access（免費 50 人，不用寫登入程式）。**開關在 Cloudflare Dashboard，程式碼動不了，要手動做**：
+
+1. Cloudflare Dashboard → 左側 **Zero Trust** → **Access** → **Applications** → **Add an application** → 選 **Self-hosted**。
+2. Application name：`sub-tracker`；Application domain：`sub-tracker-83g.pages.dev`（子網域 `sub-tracker-83g`）。
+3. **Policy**：Policy name `only-me`；Action `Allow`；Configure rules → Include → **Emails** → 填榮德本人的 email（只有他能登入；其他人要他另外加）。
+4. 儲存後到 **Pages** → `sub-tracker` 專案 → **Settings** → **Environment variables**，加兩個變數（Production）：
+   - `CF_ACCESS_TEAM_DOMAIN`＝你的 Zero Trust 團隊網域（例如 `xxx.cloudflareaccess.com`，在 Zero Trust → Settings → Team domain 看得到）
+   - `CF_ACCESS_AUD`＝剛建的 Application 的 **Audience (AUD) Tag**（Application 詳情頁看得到，可選、建議填）
+   - 另外加 `ADMIN_EMAIL`＝榮德本人的 email（備份端點的管理員）、`DUE_CRON_SECRET`＝一串隨機密鑰（cron 打 /api/due 用）、`BACKUP_TOKEN`＝另一串隨機密鑰（備份腳本用）
+5. 重新部署一次（改環境變數後要重新部署才生效）。
+6. 注意：Access 保護開啟後，cron-job.org 打 /api/due 會被 Access 擋下來——要在 Application 的 **Policies** 再加一條 **Bypass** 政策（Service Auth → 選 `Service Token`，或把 /api/due 的路徑排除在 Access 外；最簡單是 Policies 加一條 `Bypass`、Include `Service Token`，再到 Zero Trust → Access → Service Tokens 建一組 token 給 cron-job.org 帶上）。行事曆訂閱（webcal）不受影響：它走個人權杖 `?token=`，不用 Access JWT。
+
+## 額度監看
+
+`GET /api/admin/usage`（要 Access 登入）：回傳 user 數、subs 總數、今日已寄信數、今日沒寄成數、今日寫入估算、今天提醒執行進度。Resend 到 90 封就停寄，看到 sent_today 接近 90 就知道今天寄完了、剩下的明天繼續。
+
+## 備份排程
+
+- 備份端點：`GET /api/admin/backup`（Access 登入＋管理員 email，或 `Authorization: Bearer <BACKUP_TOKEN>`）；回傳整庫 JSON 下載（subs、price_history、scan_candidates、reminder_log、reminder_runs；不含 refresh token 與行事曆權杖）。
+- 本機腳本：`backup.sh`（權杖只走環境變數 `BACKUP_TOKEN`，不寫死）。用法：
+  ```bash
+  BACKUP_TOKEN='<備份權杖>' bash ~/workspace/sub-tracker/backup.sh
+  ```
+  備份存到 `~/workspace/goals/sub-tracker/hidden_files/backups/`（不進 repo），只留最近 8 份。
+- 排程：**每週跑一次**，用 Muse cron 跑上面那支腳本（腳本本身不建 cron；排程由 Muse cron 管理，失敗時腳本印錯、exit 非 0，不要假裝成功）。
+
+## 部署失敗通知（Dashboard 手動開，程式碼動不了）
+
+Cloudflare Dashboard → **Workers & Pages** → `sub-tracker` 專案 → **Settings** → **Notifications** → 開啟 **Deployment** 通知（部署失敗時寄信）。也可以在 Dashboard 右上角帳號 → **Notifications** → **Add** → 選 Pages 部署失敗事件。
 
 ## 本機開發
 
@@ -81,6 +114,9 @@ npx wrangler pages dev public --d1 DB=subtracker-db
 ```bash
 node ~/workspace/sub-tracker-tests/test.js   # 181 個邏輯測試（信用卡雙日期、分期、每 2 個月、remind_days、逾期、手動已繳、年度總額、.ics）
 node ~/workspace/sub-tracker-tests/gmail-test.mjs   # 115 個 Gmail 解析測試
+node ~/workspace/sub-tracker-tests/auth-test.mjs   # 41 個帳號隔離測試（Access JWT 驗簽、D1 按 user 過濾、legacy 認領、權杖雜湊）
+node ~/workspace/sub-tracker-tests/scale-test.mjs   # 39 個提醒分批＋額度監看測試（50 人一批、90 封停寄、deferred、游標接續）
+node ~/workspace/sub-tracker-tests/backup-test.mjs   # 14 個備份端點測試（管理員權限、五張表、不含 token）
 ```
 
 ## 成本控制（硬性約束，2026-12-10 用戶親口定）

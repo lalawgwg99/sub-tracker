@@ -16,6 +16,7 @@
 <main>
   <!-- 今天：首屏唯一焦點是本月待繳總額 -->
   <section class="view show" id="view-today">
+    <p class="small" id="loginLine" style="margin:16px 0 0">檢查登入狀態…</p>
     <div class="hero">
       <p class="hero-label">本月待繳總額</p>
       <h2 class="hero-total" id="statTotal">–</h2>
@@ -76,6 +77,12 @@
           <button class="primary" id="calWebcalBtn">訂閱行事曆</button>
           <button class="ghost" id="calDownloadBtn">下載 .ics</button>
         </div>
+        <p class="muted" style="margin-top:20px">行事曆訂閱權杖：手機行事曆 App 用 webcal 訂閱時送不出登入狀態，改用這組權杖。只顯示一次，存在你的手機上；外洩就撤銷重建。</p>
+        <div class="btnrow">
+          <button class="ghost" id="feedTokenBtn">建立行事曆訂閱權杖</button>
+          <button class="ghost danger" id="feedTokenRevokeBtn" style="display:none">撤銷權杖</button>
+        </div>
+        <div id="feedTokenOut" class="muted" style="margin-top:8px"></div>
         <p class="muted" style="margin-top:20px">匯出：把目前清單存成檔案，換手機、備份都方便。</p>
         <div class="btnrow">
           <button class="ghost" id="exportCsvBtn">匯出 CSV</button>

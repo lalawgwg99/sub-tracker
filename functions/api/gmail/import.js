@@ -5,12 +5,15 @@
  * 回傳逐筆結果 { imported:[{id,name}], skipped:[{name, reason}] }。 */
 import { ensureGmailSchema } from '../../gmail-store.js';
 import { createSub } from '../subs.js';
+import { requireAuth } from '../../auth.js';
 
 const json = (obj, status = 200) =>
   new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json' } });
 
 export async function onRequestPost({ env, request }) {
   try {
+    const auth = await requireAuth(request, env);
+    if (auth.response) return auth.response;
     const blocked = await ensureGmailSchema(env);
     if (blocked) return blocked;
     let body = {};
@@ -25,16 +28,16 @@ export async function onRequestPost({ env, request }) {
       const msgId = String(it.gmail_message_id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
       if (msgId) {
         const dup = await env.DB.prepare(
-          'SELECT id FROM subs WHERE source_ref = ?'
-        ).bind(msgId).first();
+          'SELECT id FROM subs WHERE source_ref = ? AND user_id = ?'
+        ).bind(msgId, auth.user.email).first();
         if (dup) { skipped.push({ name: it.name, reason: 'already_imported' }); continue; }
       }
       const same = await env.DB.prepare(
-        "SELECT id, amount FROM subs WHERE name = ? AND status IN ('active','trial','paused')"
-      ).bind(String(it.name || '').trim()).first();
+        "SELECT id, amount FROM subs WHERE name = ? AND status IN ('active','trial','paused') AND user_id = ?"
+      ).bind(String(it.name || '').trim(), auth.user.email).first();
       if (same) { skipped.push({ name: it.name, reason: 'already_active' }); continue; }
 
-      const r = await createSub(env, {
+      const r = await createSub(env, auth.user.email, {
         name: it.name,
         amount: it.amount,
         currency: it.currency,
@@ -52,8 +55,8 @@ export async function onRequestPost({ env, request }) {
       if (r.error) { skipped.push({ name: it.name, reason: r.error }); continue; }
       if (msgId) {
         await env.DB.prepare(
-          "UPDATE subs SET source = 'gmail', source_ref = ? WHERE id = ?"
-        ).bind(msgId, r.row.id).run();
+          "UPDATE subs SET source = 'gmail', source_ref = ? WHERE id = ? AND user_id = ?"
+        ).bind(msgId, r.row.id, auth.user.email).run();
         r.row.source = 'gmail';
         r.row.source_ref = msgId;
       }

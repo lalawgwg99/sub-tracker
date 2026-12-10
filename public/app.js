@@ -181,10 +181,25 @@
     return s;
   }
 
-  /* ---- 資料 ---- */
+  /* ---- 資料（v3：先確認登入身份；未登入不畫任何清單） ---- */
   async function load() {
     try {
+      var me = await fetch('api/account/me');
+      var mj = await me.json().catch(function () { return {}; });
+      if (me.ok && mj.email) {
+        state.meEmail = mj.email; state.loggedIn = true;
+        $('loginLine').textContent = '已登入：' + mj.email;
+      } else {
+        state.meEmail = null; state.loggedIn = false;
+        $('loginLine').textContent = '尚未登入：請用 Cloudflare Access 登入後再使用（未登入看不到任何清單）。';
+      }
+    } catch (e) {
+      state.loggedIn = false;
+      $('loginLine').textContent = '尚未登入：請用 Cloudflare Access 登入後再使用。';
+    }
+    try {
       var r = await fetch('api/subs');
+      if (r.status === 401) { state.subs = []; renderAll(); return; }
       var j = await r.json();
       state.subs = (j.subs || []).map(normSub);
     } catch (e) {
@@ -958,9 +973,48 @@
   }
 
   // 行事曆訂閱連結：webcal:// 開頭，iPhone、Google、Outlook 都能訂；不存任何行事曆帳號密碼
+  // v3：行事曆 App 送不出 Access JWT，有權杖就帶 ?token=（權杖存在本機 localStorage）
   function calendarUrl() {
-    return 'webcal://' + location.host + '/api/calendar.ics';
+    var token = null;
+    try { token = localStorage.getItem('feedToken'); } catch (e) { /* ignore */ }
+    return 'webcal://' + location.host + '/api/calendar.ics' + (token ? '?token=' + encodeURIComponent(token) : '');
   }
+
+  // 行事曆訂閱權杖：建立（只顯示一次）／撤銷
+  async function refreshFeedTokenStatus() {
+    try {
+      var r = await fetch('api/account/feed-token');
+      var j = await r.json();
+      $('feedTokenRevokeBtn').style.display = (r.ok && j.has_token) ? '' : 'none';
+    } catch (e) { /* ignore */ }
+  }
+
+  $('feedTokenBtn').addEventListener('click', async function () {
+    var out = $('feedTokenOut');
+    out.textContent = '建立中…';
+    try {
+      var r = await fetch('api/account/feed-token', { method: 'POST' });
+      var j = await r.json();
+      if (!j.ok) { out.textContent = '建立失敗：' + (j.error || '未知錯誤'); return; }
+      try { localStorage.setItem('feedToken', j.token); } catch (e) { /* ignore */ }
+      out.textContent = '權杖已存到這支手機（只顯示一次）：' + j.token + ' — 請再按一次「訂閱行事曆」，連結會自動帶上權杖。';
+      refreshFeedTokenStatus();
+    } catch (e) {
+      out.textContent = '建立失敗，請稍後再試。';
+    }
+  });
+
+  $('feedTokenRevokeBtn').addEventListener('click', async function () {
+    if (!confirm('確定要撤銷行事曆訂閱權杖嗎？已訂閱的行事曆會抓不到資料。')) return;
+    try {
+      await fetch('api/account/feed-token', { method: 'DELETE' });
+      try { localStorage.removeItem('feedToken'); } catch (e) { /* ignore */ }
+      $('feedTokenOut').textContent = '權杖已撤銷。';
+      refreshFeedTokenStatus();
+    } catch (e) {
+      $('feedTokenOut').textContent = '撤銷失敗，請稍後再試。';
+    }
+  });
 
   $('calWebcalBtn').addEventListener('click', function () {
     location.href = calendarUrl();
@@ -1017,6 +1071,7 @@
   // 初始載入
   load();
   refreshGmailStatus();
+  refreshFeedTokenStatus();
   if (location.hash === '#scan') {
     switchView('view-list');
     var fold = $('foldScan');

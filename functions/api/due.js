@@ -1,13 +1,23 @@
-/* 訂閱管家 — GET /api/due 到期提醒（v2）
+/* 訂閱管家 — GET /api/due 到期提醒（v3：帳號隔離＋分批前置）
  * 按每筆 type 與 remind_days 發（§5）：
  *   訂閱／信用卡／生活帳單 7,3,1,0；貸款保險 14,7,3；年度稅費 30,14,7
  * 逾期再提醒一次；手動繳的繳完打勾就停（見 logic.js getDue）。
- * 若環境變數有 RESEND_API_KEY 與 REMIND_EMAIL，會用 Resend API 發 email 通知；
- * 沒有設定則只回 JSON（不影響排程打卡）。
- * 建議用 cron 每天定時打這個端點一次。
+ *
+ * 兩種模式（v3）：
+ *   A. 使用者模式：帶 Cloudflare Access JWT，只算該 user 自己的到期，
+ *      有設 Resend 就寄到該 user 的 email。
+ *   B. 系統模式：cron 排程帶 DUE_CRON_SECRET（Authorization Bearer 或 ?key=），
+ *      逐 user 算到期、逐 user 寄信；回應只給計數，不回任何人的到期明細。
+ *      （分批 cursor 與額度守門在第二件補；本件先把按 user 拆開。）
+ * 兩種都不是 → 401 login_required。沒設 Resend 只回 JSON，不影響排程打卡。
  */
 import { getDue, todayStr, toTWD, installmentSummary, isInstallment } from '../logic.js';
-import { ensureSchema } from './subs.js';
+import { ensureSchema, listSubs } from './subs.js';
+import { verifyAccessJwt, isCronCall } from '../auth.js';
+import {
+  ensureReminderSchema, selectBatchUsers, quotaAllows, todayRunId,
+  getRun, saveRun, getSentToday, logReminder, BATCH_SIZE
+} from '../reminder.js';
 
 function money(n) {
   return 'NT$' + Math.round(n).toLocaleString('en-US');
@@ -72,8 +82,8 @@ function buildText(due, today) {
   return lines.join('\n');
 }
 
-async function sendResendEmail(env, subject, text) {
-  if (!env.RESEND_API_KEY || !env.REMIND_EMAIL) {
+async function sendResendEmail(env, to, subject, text) {
+  if (!env.RESEND_API_KEY || !to) {
     return { sent: false, reason: 'missing_config' };
   }
   const from = env.RESEND_FROM || '訂閱管家 <onboarding@resend.dev>';
@@ -84,7 +94,7 @@ async function sendResendEmail(env, subject, text) {
         'Authorization': 'Bearer ' + env.RESEND_API_KEY,
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({ from: from, to: [env.REMIND_EMAIL], subject: subject, text: text })
+      body: JSON.stringify({ from: from, to: [to], subject: subject, text: text })
     });
     let detail = null;
     try { detail = await resp.json(); } catch (e) { /* ignore */ }
@@ -94,30 +104,103 @@ async function sendResendEmail(env, subject, text) {
   }
 }
 
-export async function onRequestGet({ env }) {
+// 算一位使用者的到期並（有需要時）寄信；回傳 {count, email}
+async function processUser(env, userId, today) {
+  const subs = await listSubs(env, userId);
+  const due = getDue(subs, today);
+  const count = due.remindNow.length + due.trialEnding.length;
+  let email = { sent: false, reason: 'nothing_due' };
+  if (count > 0) {
+    const subject = '' + today + ' 到期提醒（' + count + ' 筆）';
+    const to = userId === 'legacy' ? (env.REMIND_EMAIL || '') : userId;
+    email = await sendResendEmail(env, to, subject, buildText(due, today));
+  }
+  return { due: due, count: count, email: email };
+}
+
+export async function onRequestGet({ env, request }) {
   try {
     const blocked = await ensureSchema(env);
     if (blocked) return blocked;
     const today = todayStr();
-    const rows = await env.DB.prepare('SELECT * FROM subs').all();
-    const due = getDue(rows.results || [], today);
 
-    let email = { sent: false, reason: 'nothing_due' };
-    if (due.remindNow.length || due.trialEnding.length) {
-      const subject = '' + today + ' 到期提醒（' +
-        (due.remindNow.length + due.trialEnding.length) + ' 筆）';
-      email = await sendResendEmail(env, subject, buildText(due, today));
+    // A. 使用者模式：只算自己的
+    const auth = await verifyAccessJwt(request, env);
+    if (!auth.error) {
+      const r = await processUser(env, auth.email, today);
+      return new Response(JSON.stringify({
+        ok: true,
+        mode: 'user',
+        today: today,
+        dueSoon: r.due.dueSoon,
+        trialEnding: r.due.trialEnding,
+        remindNow: r.due.remindNow,
+        overdue: r.due.overdue,
+        email: r.email
+      }), { headers: { 'Content-Type': 'application/json' } });
+    }
+
+    // B. 系統模式：cron 帶密鑰，分批處理（第二件）
+    //   一次最多 50 個 user，進度寫 reminder_runs（run_id＝當天日期）；
+    //   每次呼叫自動從上次停的地方繼續，?cursor= 可手動指定起點。
+    //   每天寄到 90 封就停（上限 100 封，留 10 封緩衝）；沒寄成的記 deferred，
+    //   游標停在最後處理完的那個 user，下次呼叫／隔天繼續。
+    //   回應只給計數，不回任何人的到期明細。
+    if (isCronCall(request, env)) {
+      const remErr = await ensureReminderSchema(env);
+      if (remErr) return remErr;
+      const runId = todayRunId(today);
+      const url = new URL(request.url);
+      const cursorParam = url.searchParams.get('cursor');
+      const run = await getRun(env, runId);
+      const users = await env.DB.prepare(
+        'SELECT DISTINCT user_id FROM subs ORDER BY user_id'
+      ).all();
+      const ids = (users.results || []).map(function (x) { return x.user_id; });
+      const startCursor = cursorParam !== null ? cursorParam : (run ? run.last_user_id : '');
+      const sel = selectBatchUsers(ids, startCursor, BATCH_SIZE);
+      let sentToday = await getSentToday(env, today);
+      let sent = run ? run.sent_count : 0;
+      let processed = 0;
+      let lastProcessed = startCursor;
+      let quotaStopped = false;
+      const deferred = [];
+      for (const uid of sel.batch) {
+        if (!quotaAllows(sentToday)) { quotaStopped = true; break; }
+        const r = await processUser(env, uid, today);
+        processed++;
+        lastProcessed = uid;
+        if (r.email.sent) {
+          sent++; sentToday++;
+          await logReminder(env, runId, uid, 1, 'sent');
+        } else if (r.count > 0) {
+          // 該提醒但沒寄出去（缺 Resend 設定或寄信失敗）：記下來，不要靜默丟掉
+          await logReminder(env, runId, uid, 0, 'deferred');
+          deferred.push(uid);
+        } else {
+          await logReminder(env, runId, uid, 0, 'no_due');
+        }
+      }
+      const done = sel.done && !quotaStopped;
+      await saveRun(env, {
+        run_id: runId,
+        started_at: run ? run.started_at : new Date().toISOString(),
+        last_user_id: done ? sel.nextCursor : lastProcessed,
+        done: done, sent_count: sent, total_users: ids.length
+      });
+      return new Response(JSON.stringify({
+        ok: true, mode: 'system', today: today, run_id: runId,
+        users_total: ids.length, users_processed: processed,
+        emails_sent: sent, emails_sent_today: sentToday,
+        deferred: deferred, quota_stopped: quotaStopped,
+        cursor: done ? sel.nextCursor : lastProcessed, done: done
+      }), { headers: { 'Content-Type': 'application/json' } });
     }
 
     return new Response(JSON.stringify({
-      ok: true,
-      today: today,
-      dueSoon: due.dueSoon,
-      trialEnding: due.trialEnding,
-      remindNow: due.remindNow,
-      overdue: due.overdue,
-      email: email
-    }), { headers: { 'Content-Type': 'application/json' } });
+      ok: false, error: 'login_required',
+      message: '請先登入（Cloudflare Access），或用 cron 密鑰呼叫（DUE_CRON_SECRET）'
+    }), { status: 401, headers: { 'Content-Type': 'application/json' } });
   } catch (e) {
     return new Response(JSON.stringify({ ok: false, error: 'server_error', message: String((e && e.message) || e) }), { status: 500, headers: { 'Content-Type': 'application/json' } });
   }

@@ -3,12 +3,16 @@
 import { ensureGmailSchema, consumeState, saveAccount } from '../../gmail-store.js';
 import { oauthConfigured, exchangeCode, gmailGetProfile } from '../../gmail-oauth.js';
 import { encryptToken } from '../../gmail-crypto.js';
+import { requireAuth } from '../../auth.js';
 
 const json = (obj, status = 200) =>
   new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json' } });
 
 export async function onRequestGet({ env, request }) {
   try {
+    // Google 回調走瀏覽器，Access 保護下瀏覽器帶 Access 會話，標頭會一併回來
+    const auth = await requireAuth(request, env);
+    if (auth.response) return auth.response;
     if (!oauthConfigured(env)) {
       return json({ ok: false, error: 'oauth_not_configured' }, 503);
     }
@@ -33,7 +37,7 @@ export async function onRequestGet({ env, request }) {
     }
     const profile = await gmailGetProfile(tokens.access_token);
     const enc = await encryptToken(env.GMAIL_TOKEN_KEY, tokens.refresh_token);
-    await saveAccount(env, profile.emailAddress || '', enc);
+    await saveAccount(env, auth.user.email, profile.emailAddress || '', enc);
     return Response.redirect(url.origin + '/#scan', 302);
   } catch (e) {
     return json({ ok: false, error: 'server_error', message: String((e && e.message) || e) }, 500);

@@ -4,6 +4,7 @@
  * https://sub-tracker-83g.pages.dev/api/gmail/callback，須先在 Google Cloud Console 註冊）。 */
 import { ensureGmailSchema, saveState, cleanupStates } from '../../gmail-store.js';
 import { oauthConfigured, authUrl } from '../../gmail-oauth.js';
+import { requireAuth } from '../../auth.js';
 
 const json = (obj, status = 200) =>
   new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json' } });
@@ -16,6 +17,8 @@ function randomState() {
 
 export async function onRequestGet({ env, request }) {
   try {
+    const auth = await requireAuth(request, env);
+    if (auth.response) return auth.response;
     if (!oauthConfigured(env)) {
       return json({ ok: false, error: 'oauth_not_configured', message: '尚未設定 GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET（由榮德在 Google Cloud 建好後寫入 Pages 環境變數）' }, 503);
     }

@@ -45,6 +45,7 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS subs (
   interest_rate REAL,
   interest_included TEXT DEFAULT '',
   settled INTEGER NOT NULL DEFAULT 0,
+  user_id TEXT NOT NULL DEFAULT 'legacy',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );`;
@@ -55,7 +56,8 @@ const EXTRA_TABLES = [
     sub_id INTEGER NOT NULL,
     amount REAL NOT NULL,
     seen_at TEXT NOT NULL,
-    source TEXT DEFAULT ''
+    source TEXT DEFAULT '',
+    user_id TEXT NOT NULL DEFAULT 'legacy'
   )`,
   `CREATE INDEX IF NOT EXISTS idx_price_history_sub ON price_history(sub_id)`,
   `CREATE TABLE IF NOT EXISTS scan_candidates (
@@ -70,13 +72,24 @@ const EXTRA_TABLES = [
     source TEXT DEFAULT '',
     source_ref TEXT DEFAULT '',
     status TEXT NOT NULL DEFAULT 'pending',
+    user_id TEXT NOT NULL DEFAULT 'legacy',
     created_at TEXT NOT NULL
   )`,
-  `CREATE INDEX IF NOT EXISTS idx_scan_candidates_status ON scan_candidates(status)`
+  `CREATE INDEX IF NOT EXISTS idx_scan_candidates_status ON scan_candidates(status)`,
+  `CREATE TABLE IF NOT EXISTS user_feed_tokens (
+    user_id TEXT PRIMARY KEY,
+    token_hash TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_subs_user ON subs(user_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_price_history_user ON price_history(user_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_scan_candidates_user ON scan_candidates(user_id)`
 ];
 
 // v2 新增欄位（舊庫以 ALTER TABLE 補，已存在時報錯可忽略；學 gmail-store.js 寫法）
+// v3 加 user_id（帳號隔離：登入 email，小寫；舊資料 'legacy'，首次登入認領）
 const NEW_COLUMNS = [
+  ['user_id', "TEXT NOT NULL DEFAULT 'legacy'"],
   ['type', "TEXT NOT NULL DEFAULT 'subscription'"],
   ['payment_mode', "TEXT NOT NULL DEFAULT 'auto'"],
   ['statement_day', 'INTEGER'],
@@ -120,6 +133,12 @@ export async function ensureSchema(env) {
       await env.DB.prepare(`ALTER TABLE subs ADD COLUMN ${col} ${def}`).run();
     } catch (e) { /* 欄位已存在 */ }
   }
+  // v3：price_history / scan_candidates 也補 user_id
+  for (const t of ['price_history', 'scan_candidates']) {
+    try {
+      await env.DB.prepare(`ALTER TABLE ${t} ADD COLUMN user_id TEXT NOT NULL DEFAULT 'legacy'`).run();
+    } catch (e) { /* 欄位已存在 */ }
+  }
   for (const sql of EXTRA_TABLES) {
     await env.DB.prepare(sql).run();
   }
@@ -132,7 +151,7 @@ const FIELDS = ['name', 'amount', 'currency', 'cycle', 'cycle_days',
   'card_last4', 'remind_days', 'source', 'source_ref', 'last_seen_amount',
   'price_changed_at', 'is_paid', 'paid_at', 'detected_at', 'confirmed',
   'total_amount', 'total_installments', 'paid_installments', 'installment_amount',
-  'first_installment_date', 'interest_rate', 'interest_included', 'settled'];
+  'first_installment_date', 'interest_rate', 'interest_included', 'settled', 'user_id'];
 
 const VALID_CYCLES = ['weekly', 'monthly', 'bimonthly', 'quarterly', 'halfyear', 'yearly', 'custom'];
 const VALID_STATUS = ['trial', 'active', 'paused', 'cancelled'];
@@ -187,6 +206,9 @@ function cleanSub(input) {
   out.payment_mode = VALID_PAYMENT_MODES.includes(input.payment_mode) ? input.payment_mode : 'auto';
   out.status = VALID_STATUS.includes(input.status) ? input.status : 'active';
   out.trial_end = (out.status === 'trial' && cleanDate(input.trial_end)) ? input.trial_end : null;
+  // v3 帳號隔離：user_id 是登入 email（小寫）；沒帶就歸 'legacy'，首次登入認領
+  out.user_id = (typeof input.user_id === 'string' && input.user_id.trim())
+    ? input.user_id.trim().toLowerCase().slice(0, 128) : 'legacy';
 
   // 信用卡：first_billing 無意義，沒填就以當月繳款截止日補一個錨點（只供舊邏輯相容）
   if (typeof input.first_billing === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.first_billing)) {
@@ -262,25 +284,57 @@ export function normalizeSub(row) {
   if (r.settled === null || r.settled === undefined) r.settled = 0;
   if (r.auto_pay === null || r.auto_pay === undefined) r.auto_pay = 0;
   if (r.confirmed === null || r.confirmed === undefined) r.confirmed = 1;
+  if (!r.user_id) r.user_id = 'legacy';
   return r;
 }
 
-export async function listSubs(env) {
-  const r = await env.DB.prepare('SELECT * FROM subs ORDER BY created_at DESC, id DESC').all();
+export async function listSubs(env, userId) {
+  const r = await env.DB.prepare(
+    'SELECT * FROM subs WHERE user_id = ? ORDER BY created_at DESC, id DESC'
+  ).bind(userId || 'legacy').all();
   return (r.results || []).map(normalizeSub);
 }
 
-export async function recordPrice(env, subId, amount, source) {
+export async function recordPrice(env, subId, amount, source, userId) {
   try {
     const now = new Date().toISOString();
     await env.DB.prepare(
-      'INSERT INTO price_history (sub_id, amount, seen_at, source) VALUES (?, ?, ?, ?)'
-    ).bind(subId, amount, now, source || '').run();
+      'INSERT INTO price_history (sub_id, amount, seen_at, source, user_id) VALUES (?, ?, ?, ?, ?)'
+    ).bind(subId, amount, now, source || '', userId || 'legacy').run();
   } catch (e) { /* 價格紀錄失敗不擋主流程 */ }
 }
 
-export async function createSub(env, input) {
-  const c = cleanSub(input);
+// 首次登入認領：該 user 名下沒有任何資料、且存在 user_id='legacy' 舊資料時，
+// 把 legacy 資料一次認領到該 user 名下。之後該 user 有了資料就不會再觸發。
+export async function claimLegacyData(env, userId) {
+  if (!userId || userId === 'legacy') return { claimed: false };
+  const mine = await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM subs WHERE user_id = ?'
+  ).bind(userId).first();
+  if (mine && mine.n > 0) return { claimed: false };
+  const out = { claimed: true, subs: 0, price_history: 0, scan_candidates: 0, gmail: 0 };
+  const steps = [
+    ['subs', 'UPDATE subs SET user_id = ? WHERE user_id = \'legacy\''],
+    ['price_history', 'UPDATE price_history SET user_id = ? WHERE user_id = \'legacy\''],
+    ['scan_candidates', 'UPDATE scan_candidates SET user_id = ? WHERE user_id = \'legacy\'']
+  ];
+  for (const [key, sql] of steps) {
+    try {
+      const r = await env.DB.prepare(sql).bind(userId).run();
+      out[key] = (r.meta && r.meta.changes) || 0;
+    } catch (e) { /* 表或欄位不存在時忽略 */ }
+  }
+  try {
+    const r = await env.DB.prepare(
+      'UPDATE gmail_accounts SET user_id = ? WHERE user_id = \'legacy\''
+    ).bind(userId).run();
+    out.gmail = (r.meta && r.meta.changes) || 0;
+  } catch (e) { /* 忽略 */ }
+  return out;
+}
+
+export async function createSub(env, userId, input) {
+  const c = cleanSub(Object.assign({}, input, { user_id: userId }));
   if (c.error) return { error: c.error };
   const now = new Date().toISOString();
   const cols = FIELDS.concat(['created_at', 'updated_at']);
@@ -290,59 +344,64 @@ export async function createSub(env, input) {
   const r = await env.DB.prepare(
     `INSERT INTO subs (${cols.join(', ')}) VALUES (${placeholders})`
   ).bind(...values).run();
-  const row = await env.DB.prepare('SELECT * FROM subs WHERE id = ?').bind(r.meta.last_row_id).first();
-  await recordPrice(env, r.meta.last_row_id, c.amount, c.source || 'manual');
+  const row = await env.DB.prepare('SELECT * FROM subs WHERE id = ? AND user_id = ?')
+    .bind(r.meta.last_row_id, c.user_id).first();
+  await recordPrice(env, r.meta.last_row_id, c.amount, c.source || 'manual', c.user_id);
   return { row: normalizeSub(row) };
 }
 
-export async function getSub(env, id) {
-  const row = await env.DB.prepare('SELECT * FROM subs WHERE id = ?').bind(id).first();
+export async function getSub(env, id, userId) {
+  const row = await env.DB.prepare('SELECT * FROM subs WHERE id = ? AND user_id = ?')
+    .bind(id, userId || 'legacy').first();
   return normalizeSub(row);
 }
 
-export async function updateSub(env, id, input) {
-  const old = await getSub(env, id);
+export async function updateSub(env, id, userId, input) {
+  const old = await getSub(env, id, userId);
   if (!old) return { error: 'not_found', status: 404 };
-  const merged = Object.assign({}, old, input);
+  const merged = Object.assign({}, old, input, { user_id: userId });
   const c = cleanSub(merged);
   if (c.error) return { error: c.error, status: 400 };
   const now = new Date().toISOString();
   const setClause = FIELDS.map((f) => f + '=?').join(', ');
   const values = FIELDS.map((f) => c[f]);
-  values.push(now, id);
+  values.push(now, id, userId);
   await env.DB.prepare(
-    `UPDATE subs SET ${setClause}, updated_at=? WHERE id=?`
+    `UPDATE subs SET ${setClause}, updated_at=? WHERE id=? AND user_id=?`
   ).bind(...values).run();
   // 金額變了：舊金額進 price_history（§2）
   if (Number(old.amount) !== Number(c.amount)) {
-    await recordPrice(env, id, Number(old.amount), old.source || 'manual');
+    await recordPrice(env, id, Number(old.amount), old.source || 'manual', userId);
   }
-  return { row: await getSub(env, id) };
+  return { row: await getSub(env, id, userId) };
 }
 
-export async function deleteSub(env, id) {
-  const old = await getSub(env, id);
+export async function deleteSub(env, id, userId) {
+  const old = await getSub(env, id, userId);
   if (!old) return { error: 'not_found', status: 404 };
-  await env.DB.prepare('DELETE FROM subs WHERE id = ?').bind(id).run();
+  await env.DB.prepare('DELETE FROM subs WHERE id = ? AND user_id = ?').bind(id, userId).run();
   try {
-    await env.DB.prepare('DELETE FROM price_history WHERE sub_id = ?').bind(id).run();
+    await env.DB.prepare('DELETE FROM price_history WHERE sub_id = ? AND user_id = ?').bind(id, userId).run();
   } catch (e) { /* 忽略 */ }
   return { ok: true };
 }
 
-// 一鍵刪除全部資料（§4）：subs、price_history、scan_candidates、Gmail token 全刪
-export async function deleteAllData(env) {
+// 一鍵刪除全部資料（§4）：只刪該 user 自己的 subs、price_history、scan_candidates、Gmail token
+// gmail_oauth_state 是各人進行中的 OAuth state，不動別人的。
+export async function deleteAllData(env, userId) {
   for (const sql of [
-    'DELETE FROM subs',
-    'DELETE FROM price_history',
-    'DELETE FROM scan_candidates',
-    'DELETE FROM gmail_accounts',
-    'DELETE FROM gmail_oauth_state'
+    'DELETE FROM subs WHERE user_id = ?',
+    'DELETE FROM price_history WHERE user_id = ?',
+    'DELETE FROM scan_candidates WHERE user_id = ?',
+    'DELETE FROM gmail_accounts WHERE user_id = ?',
+    'DELETE FROM user_feed_tokens WHERE user_id = ?'
   ]) {
-    try { await env.DB.prepare(sql).run(); } catch (e) { /* 表不存在時忽略 */ }
+    try { await env.DB.prepare(sql).bind(userId).run(); } catch (e) { /* 表不存在時忽略 */ }
   }
   return { ok: true };
 }
+
+import { requireAuth } from '../auth.js';
 
 const json = (obj, status = 200) =>
   new Response(JSON.stringify(obj), {
@@ -350,11 +409,15 @@ const json = (obj, status = 200) =>
     headers: { 'Content-Type': 'application/json' }
   });
 
-export async function onRequestGet({ env }) {
+export async function onRequestGet({ env, request }) {
   try {
+    const auth = await requireAuth(request, env);
+    if (auth.response) return auth.response;
     const blocked = await ensureSchema(env);
     if (blocked) return blocked;
-    return json({ ok: true, subs: await listSubs(env) });
+    // 首次登入：把舊的 legacy 資料認領到該 user 名下（只做一次）
+    const claim = await claimLegacyData(env, auth.user.email);
+    return json({ ok: true, subs: await listSubs(env, auth.user.email), claimed: claim.claimed });
   } catch (e) {
     return json({ ok: false, error: 'server_error', message: String((e && e.message) || e) }, 500);
   }
@@ -362,11 +425,13 @@ export async function onRequestGet({ env }) {
 
 export async function onRequestPost({ env, request }) {
   try {
+    const auth = await requireAuth(request, env);
+    if (auth.response) return auth.response;
     const blocked = await ensureSchema(env);
     if (blocked) return blocked;
     let body = {};
     try { body = await request.json(); } catch (e) { return json({ ok: false, error: 'bad_json' }, 400); }
-    const r = await createSub(env, body);
+    const r = await createSub(env, auth.user.email, body);
     if (r.error) return json({ ok: false, error: r.error }, 400);
     return json({ ok: true, sub: r.row }, 201);
   } catch (e) {

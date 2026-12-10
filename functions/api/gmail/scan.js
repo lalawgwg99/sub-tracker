@@ -11,6 +11,7 @@ import { parseReceipt, dedupeCandidates, flagAgainstSubs } from '../../gmail-par
 import { getAccessToken, gmailListMessages, gmailGetMessage } from '../../gmail-oauth.js';
 import { encryptToken } from '../../gmail-crypto.js';
 import { listSubs } from '../subs.js';
+import { requireAuth } from '../../auth.js';
 
 const json = (obj, status = 200) =>
   new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json' } });
@@ -19,9 +20,11 @@ const MAX_MESSAGES = 100;
 
 export async function onRequestPost({ env, request }) {
   try {
+    const auth = await requireAuth(request, env);
+    if (auth.response) return auth.response;
     const blocked = await ensureGmailSchema(env);
     if (blocked) return blocked;
-    const acc = await getAccount(env);
+    const acc = await getAccount(env, auth.user.email);
     if (!acc) {
       return json({ ok: false, error: 'gmail_not_connected', message: '尚未連接 Gmail，請先到「掃描」頁連接' }, 401);
     }
@@ -37,7 +40,7 @@ export async function onRequestPost({ env, request }) {
     // refresh token 被輪換時更新儲存
     if (tok.newRefreshToken) {
       const enc = await encryptToken(env.GMAIL_TOKEN_KEY, tok.newRefreshToken);
-      await saveAccount(env, acc.email, enc);
+      await saveAccount(env, auth.user.email, acc.email, enc);
     }
 
     const query = gmailSearchQuery();
@@ -51,7 +54,7 @@ export async function onRequestPost({ env, request }) {
       if (!pageToken) break;
     }
 
-    const subs = await listSubs(env);
+    const subs = await listSubs(env, auth.user.email);
     const candidates = [];
     const unparsed = [];
     let scanned = 0;
