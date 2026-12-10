@@ -10,7 +10,7 @@
  */
 import { requireAuth } from '../../auth.js';
 import { ensureReminderSchema, getSentToday, getDeferredToday, getRun, todayRunId } from '../../reminder.js';
-import { todayStr } from '../logic.js';
+import { todayStr } from '../../logic.js';
 
 const json = (obj, status = 200) =>
   new Response(JSON.stringify(obj), {
