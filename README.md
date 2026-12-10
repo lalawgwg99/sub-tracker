@@ -2,15 +2,15 @@
 
 忘記自己訂了什麼、錢花去哪的終結者。手機優先的訂閱管理網頁：記錄每筆訂閱、下次扣款倒數、月曆檢視、每月花費統計、到期前提醒。
 
-## 功能（MVP 第一版）
+## 功能（第一期，2026-12-10）
 
-- **首頁**：本月已扣金額、下月預估、7 天內扣款清單、每月花費分類長條圖、即將扣款紅色橫幅
-- **訂閱清單**：卡片式，下次扣款倒數、累計已付金額；可編輯；「取消訂閱」只改狀態（保留歷史供累計計算），「刪除」才是永久移除
-- **新增/編輯**：常見訂閱一鍵帶入（Netflix 390、Spotify 149、YouTube Premium 199、iCloud+ 90、Google One 100GB 65、Disney+ 270、KKBOX 149，皆可再改）
-- **月曆**：當月扣款日紅點標記，可切換月份；試用到期日也標示
-- **取消指南**：7 個常見訂閱的取消路徑文字說明
-- **到期提醒**：`GET /api/due` 回傳 7 天內扣款＋3 天內試用到期清單；有設 Resend 金鑰則自動發 email
-- **Gmail 收據掃描**：唯讀 OAuth 授權，掃過去 12 個月收據（Netflix、Spotify、Apple、Google／YouTube Premium、Disney+、KKBOX、iCloud+、Google One、ChatGPT、Xbox Game Pass、Nintendo Switch Online、中華電信等），解析成候選清單，使用者勾選確認才匯入；不自動寫入、不存信件全文、refresh token AES-GCM 加密存 D1
+- **今天**：本月待繳總額一個大數字（等寬數字、千分位）、本月總額／已扣、今天＋7 天內清單（逾期最先、紅字；手動繳寫「去繳費」、自動扣寫「等扣款」）、隱私四句話
+- **清單**：全部項目按下次繳費日排，點一筆展開（取消路徑、「去官網查」官方連結、已繳打勾）；月曆、統計、取消指南、Gmail 掃描、隱私與資料收進摺疊
+- **新增**：類型分訂閱／信用卡／生活帳單／貸款保險／年度稅費；信用卡雙日期（結帳日＋繳款截止日，提醒看截止日）、分期（總額／期數／已繳幾期／剩幾期／下期日，最後一期補尾數）、稅只問三欄（稅單金額、最後繳款日、哪一年）；快速帶入 17 個（原 7 個訂閱＋房租、管理費、水費／電費每 2 個月、瓦斯費、手機費、寬頻、健身房月繳、托育費／才藝班月繳）
+- **到期提醒**：`GET /api/due` 按每筆 type 與 remind_days 發（訂閱／信用卡／生活帳單 7,3,1,0；貸款保險 14,7,3；年度稅費 30,14,7），逾期再提醒一次，手動繳完打勾就停；有設 Resend 金鑰則自動發 email
+- **Gmail 收據掃描**：唯讀 OAuth 授權，掃過去 12 個月收據（Netflix、Spotify、Apple、Google／YouTube Premium、Disney+、KKBOX、iCloud+、ChatGPT、Xbox Game Pass、Nintendo Switch Online、中華電信等），解析成候選清單，使用者勾選確認才匯入；不自動寫入、不存信件全文、refresh token AES-GCM 加密存 D1
+- **一鍵刪除**：`POST /api/account/delete-all`（需 confirm=DELETE_ALL），刪 subs、price_history、scan_candidates、Gmail token
+- **UI**：D7 柔和生活 C（暖灰底＋細線＋紅色只給逾期／3 天內），三個分頁、線性圖標、深色模式、系統減動效；390px 基準截圖見 `~/workspace/sub-tracker-tests/shots/`
 
 ## 技術
 
@@ -22,7 +22,7 @@
 
 ## 資料表
 
-`subs`：id, name, amount, currency('TWD'/'USD'), cycle(weekly/monthly/quarterly/halfyear/yearly/custom), cycle_days, first_billing(YYYY-MM-DD), pay_method, category, note, status(trial/active/paused/cancelled), trial_end, created_at, updated_at
+`subs`（v2，見 `migrations/0002_schema_v2.sql`）：原 15 欄＋ type（subscription/credit_card/bill/loan_insurance/tax）、payment_mode（auto/manual）、statement_day、due_day、min_payment、auto_pay、card_last4（只存末四碼）、remind_days、source、source_ref、last_seen_amount、price_changed_at、is_paid、paid_at、detected_at、confirmed、分期欄位 total_amount／total_installments／paid_installments／installment_amount／first_installment_date／interest_rate／interest_included／settled。另有 `price_history`（sub_id, amount, seen_at, source）與 `scan_candidates`（掃描候選，勾選才匯入）。
 
 ## Cloudflare 部署步驟
 
@@ -77,9 +77,32 @@ npx wrangler pages dev public --d1 DB=subtracker-db
 ## 測試
 
 ```bash
-node ~/workspace/sub-tracker-tests/test.js   # 32 個邏輯測試
+node ~/workspace/sub-tracker-tests/test.js   # 88 個邏輯測試（信用卡雙日期、分期、每 2 個月、remind_days、逾期、手動已繳）
 node ~/workspace/sub-tracker-tests/gmail-test.mjs   # 98 個 Gmail 解析測試
 ```
+
+## 成本控制（硬性約束，2026-12-10 用戶親口定）
+
+第一期總成本必須 ≤ US$10，最好是 $0。只准用免費額度。
+
+| 項目 | 方案 | 金額 |
+|---|---|---|
+| Cloudflare Pages（託管＋Functions） | 免費方案 | US$0 |
+| Cloudflare D1（資料庫） | 免費方案（5GB、每日 500 萬列讀取） | US$0 |
+| 網域 | `sub-tracker-83g.pages.dev` 免費子網域，不買 .com | US$0 |
+| Resend email 提醒 | 免費額度（100 封／天）；沒設金鑰只回 JSON，不寄信 | US$0 |
+| 提醒排程 | cron-job.org 免費方案，每天一次 | US$0 |
+| Google OAuth（Gmail 唯讀掃描） | 憑證建立免費；公開上線若需 Google 驗證／CASA 評鑑，費用未定，**第一版不做** | US$0 |
+| 其他 API | 不接任何付費 API | US$0 |
+| **總計** | | **US$0** |
+
+待付費、第一版不做的事（不要偷偷開下去）：
+
+- 買網域（.com 約 US$11／年，已超 US$10 上限）→ 繼續用 pages.dev 免費子網域。
+- Cloudflare Workers Paid（US$5／月）→ 不開，免費額度已夠用（Workers 請求 10 萬／天）。
+- Google OAuth 驗證／CASA 評鑑（Gmail `gmail.readonly` 公開上線可能需要，費用待評估）→ 第一版 Gmail 掃描只維持現有測試模式，不為它付費上線。
+- Resend 超出免費額度 → 不升級；用量到上限就只回 JSON、不寄信。
+- 發票載具 appID、PDF 解析、任何付費 API → 全部是第二／三期，現階段不做、不申請付費項目。
 
 ## 第二版（未做）
 

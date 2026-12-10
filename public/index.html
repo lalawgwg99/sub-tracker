@@ -3,159 +3,254 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#2f6fed">
+<meta name="theme-color" content="#f6f3ef">
 <title>訂閱管家</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
-  <h1>📋 訂閱管家</h1>
+  <h1>訂閱管家</h1>
   <div class="today" id="todayLabel"></div>
 </header>
 
 <main>
-  <!-- 首頁 -->
-  <section class="view show" id="view-home">
-    <div id="homeBanner"></div>
-    <div class="grid2">
-      <div class="card stat"><div class="big" id="statMonthPaid">–</div><div class="label">本月已扣</div></div>
-      <div class="card stat"><div class="big" id="statNextMonth">–</div><div class="label">下月預估</div></div>
+  <!-- 今天：首屏唯一焦點是本月待繳總額 -->
+  <section class="view show" id="view-today">
+    <div class="hero">
+      <p class="hero-label">本月待繳總額</p>
+      <h2 class="hero-total" id="statTotal">–</h2>
+      <p class="hero-sub" id="statPaidLine">載入中…</p>
     </div>
-    <div class="card">
-      <h3>⏰ 7 天內扣款</h3>
-      <div id="dueList"><div class="muted">載入中…</div></div>
-    </div>
-    <div class="card">
-      <h3>📊 每月花費分佈 <span class="muted" style="font-weight:400">（估算）</span></h3>
-      <div id="catBars"><div class="muted">載入中…</div></div>
-      <div class="foot-note">USD 以 1:32 換算台幣；年繳以月平均計入。</div>
-    </div>
+    <div id="homeBanner" class="small" style="margin:24px 0 0"></div>
+    <h2 class="sec-title">今天＋7 天內</h2>
+    <p class="sec-sub">逾期最先，再按日期排。手動繳的寫「去繳費」，自動扣的寫「等扣款」。</p>
+    <ul class="rows" id="dueList"><li class="muted">載入中…</li></ul>
+    <p class="privacy">
+      <b>我們不碰你的銀行帳號。</b><br>
+      信只讀收據那幾封，讀完不留全文。<br>
+      掃到的東西要你勾選才會進來，不會自己寫進去。<br>
+      隨時可以斷開、隨時可以一鍵刪光。
+    </p>
   </section>
 
-  <!-- 清單 -->
+  <!-- 清單：全部項目＋月曆／統計／取消指南／掃描／隱私收進摺疊 -->
   <section class="view" id="view-list">
-    <div id="subList"><div class="loading">載入中…</div></div>
-    <details class="hist" id="histWrap" style="display:none">
-      <summary id="histSummary">已取消的訂閱</summary>
-      <div id="histList"></div>
+    <h2 class="sec-title">全部清單</h2>
+    <p class="sec-sub">按下次繳費日排。點一筆展開，看取消路徑跟官方連結。</p>
+    <div id="subList"><div class="muted">載入中…</div></div>
+    <details class="fold" id="histWrap" style="display:none">
+      <summary>已取消的訂閱 <span class="chev" id="histSummary"></span></summary>
+      <div class="fold-body" id="histList"></div>
+    </details>
+
+    <details class="fold" id="foldCal">
+      <summary>月曆 <span class="chev">紅點自動扣 · 黑點手動繳</span></summary>
+      <div class="fold-body">
+        <div class="cal-head">
+          <button id="calPrev" aria-label="上個月">‹</button>
+          <strong id="calTitle"></strong>
+          <button id="calNext" aria-label="下個月">›</button>
+        </div>
+        <div class="cal-grid" id="calGrid"></div>
+        <div class="foot-note">紅點自動扣、黑點手動繳（含試用轉付費）。</div>
+      </div>
+    </details>
+
+    <details class="fold" id="foldStats">
+      <summary>統計 <span class="chev">每月花費分佈</span></summary>
+      <div class="fold-body">
+        <div class="muted">下月預估 <strong id="statNextMonth" style="color:var(--ink)">–</strong></div>
+        <div id="catBars" style="margin-top:12px"><div class="muted">載入中…</div></div>
+        <div class="foot-note">USD 以 1:32 換算台幣；年繳以月平均計入。數字為估算。</div>
+      </div>
+    </details>
+
+    <details class="fold" id="foldGuide">
+      <summary>取消指南 <span class="chev">怎麼取消</span></summary>
+      <div class="fold-body guide" id="guideBody"></div>
+    </details>
+
+    <details class="fold" id="foldScan">
+      <summary>掃描 Gmail 收據 <span class="chev">唯讀 · 勾選才匯入</span></summary>
+      <div class="fold-body">
+        <p class="muted" style="margin-top:0">唯讀授權，只讀過去 12 個月的收據信，抓出商家、金額、週期與續訂日；<strong style="color:var(--ink)">勾選確認後才匯入</strong>，不自動寫入、不存信件全文。</p>
+        <div id="gmailStatus" class="muted" style="margin:10px 0">檢查連接狀態…</div>
+        <div class="btnrow">
+          <button class="primary" id="gmailConnect">連接 Gmail</button>
+          <button class="ghost" id="gmailDisconnect" style="display:none">中斷連接</button>
+        </div>
+        <p class="muted" style="margin-top:20px">每次最多掃 100 封收據信（Netflix、Spotify、Apple、Google、Disney+、KKBOX、iCloud+、ChatGPT、Xbox、任天堂、中華電信等）。</p>
+        <div style="margin-top:10px"><button class="primary block" id="gmailScan" disabled>開始掃描</button></div>
+        <div id="scanSummary" class="muted" style="margin-top:8px"></div>
+        <div id="candCard" style="display:none">
+          <h3 style="font-size:15px;margin:16px 0 4px">確認匯入</h3>
+          <div class="muted" style="margin-bottom:6px">只匯入有勾選的項目；已有訂閱的不會重複匯入。</div>
+          <div id="candList"></div>
+          <div style="margin-top:12px"><button class="primary block" id="gmailImport">確認匯入已勾選</button></div>
+          <div id="importResult" class="muted" style="margin-top:8px"></div>
+        </div>
+        <div id="unparsedCard" style="display:none">
+          <h3 style="font-size:15px;margin:16px 0 4px">未辨識的信件</h3>
+          <div id="unparsedList" class="muted"></div>
+        </div>
+      </div>
+    </details>
+
+    <details class="fold" id="foldPrivacy">
+      <summary>隱私與資料 <span class="chev">斷開 · 刪除</span></summary>
+      <div class="fold-body">
+        <p class="muted" style="margin-top:0">我們不存信件全文、不存銀行帳號、不存完整卡號。Gmail 授權可隨時中斷，token 會一併刪除。</p>
+        <div class="btnrow">
+          <button class="ghost danger" id="deleteAllBtn">刪除我的全部資料</button>
+        </div>
+        <p class="foot-note">按下去會刪掉所有訂閱、價格紀錄、掃描候選跟 Gmail 授權，不留備份，無法復原。</p>
+      </div>
     </details>
   </section>
 
-  <!-- 月曆 -->
-  <section class="view" id="view-cal">
-    <div class="card">
-      <div class="cal-head">
-        <button id="calPrev" aria-label="上個月">‹</button>
-        <strong id="calTitle"></strong>
-        <button id="calNext" aria-label="下個月">›</button>
-      </div>
-      <div class="cal-grid" id="calGrid"></div>
-      <div class="foot-note">紅點為扣款日（含試用轉付費）。</div>
-    </div>
-  </section>
-
-  <!-- 取消指南 -->
-  <section class="view" id="view-guide">
-    <div class="card guide" id="guideBody"></div>
-  </section>
-
-  <!-- Gmail 掃描 -->
-  <section class="view" id="view-scan">
-    <div class="card">
-      <h3>🔍 掃描 Gmail 收據</h3>
-      <div class="muted">唯讀授權，只讀過去 12 個月的收據信，抓出商家、金額、週期與續訂日；<strong>勾選確認後才匯入</strong>，不自動寫入、不存信件全文。</div>
-      <div id="gmailStatus" class="muted" style="margin:10px 0">檢查連接狀態…</div>
-      <div class="btnrow">
-        <button class="primary" id="gmailConnect">① 連接 Gmail</button>
-        <button id="gmailDisconnect" style="display:none">中斷連接</button>
-      </div>
-    </div>
-    <div class="card">
-      <h3>② 掃描過去 12 個月</h3>
-      <div class="muted">每次最多掃 100 封收據信（Netflix、Spotify、Apple、Google、Disney+、KKBOX、iCloud+、ChatGPT、Xbox、任天堂、中華電信等）。</div>
-      <div style="margin-top:10px"><button class="primary block" id="gmailScan" disabled>開始掃描</button></div>
-      <div id="scanSummary" class="muted" style="margin-top:8px"></div>
-    </div>
-    <div class="card" id="candCard" style="display:none">
-      <h3>③ 確認匯入</h3>
-      <div class="muted" style="margin-bottom:6px">只匯入有勾選的項目；已有訂閱的不會重複匯入。</div>
-      <div id="candList"></div>
-      <div style="margin-top:12px"><button class="primary block" id="gmailImport">確認匯入已勾選</button></div>
-      <div id="importResult" class="muted" style="margin-top:8px"></div>
-    </div>
-    <div class="card" id="unparsedCard" style="display:none">
-      <h3>未辨識的信件</h3>
-      <div id="unparsedList" class="muted"></div>
-    </div>
-  </section>
-
-  <!-- 新增/編輯 -->
+  <!-- 新增／編輯 -->
   <section class="view" id="view-form">
-    <div class="card">
-      <h3 id="formTitle">新增訂閱</h3>
-      <div class="muted" style="margin-bottom:4px">快速帶入：</div>
-      <div class="chips" id="presetChips"></div>
-      <form class="f" id="subForm" onsubmit="return false">
-        <input type="hidden" id="f_id">
-        <label>名稱 *</label>
-        <input id="f_name" placeholder="例：Netflix" maxlength="100">
-        <div class="grid2">
-          <div><label>金額 *</label><input id="f_amount" type="number" min="0" step="0.01" placeholder="390"></div>
-          <div><label>幣別</label>
-            <select id="f_currency"><option value="TWD">TWD</option><option value="USD">USD</option></select>
-          </div>
+    <h2 class="sec-title" id="formTitle">新增</h2>
+    <p class="sec-sub">快速帶入：</p>
+    <div class="chips" id="presetChips"></div>
+    <form class="f" id="subForm" onsubmit="return false">
+      <input type="hidden" id="f_id">
+      <label>類型</label>
+      <div class="seg" id="typeSeg">
+        <button type="button" data-type="subscription" class="on">訂閱</button>
+        <button type="button" data-type="credit_card">信用卡</button>
+        <button type="button" data-type="bill">生活帳單</button>
+        <button type="button" data-type="loan_insurance">貸款保險</button>
+        <button type="button" data-type="tax">年度稅費</button>
+      </div>
+      <input type="hidden" id="f_type" value="subscription">
+
+      <label>名稱 *</label>
+      <input id="f_name" placeholder="例：Netflix" maxlength="100">
+
+      <div class="grid2">
+        <div><label id="amountLabel">金額 *</label><input id="f_amount" type="number" min="0" step="0.01" placeholder="390"></div>
+        <div><label>幣別</label>
+          <select id="f_currency"><option value="TWD">TWD</option><option value="USD">USD</option></select>
         </div>
-        <div class="grid2">
-          <div><label>週期</label>
-            <select id="f_cycle">
-              <option value="monthly">每月</option>
-              <option value="weekly">每週</option>
-              <option value="quarterly">每季</option>
-              <option value="halfyear">每半年</option>
-              <option value="yearly">每年</option>
-              <option value="custom">自訂天數</option>
-            </select>
-          </div>
-          <div id="cycleDaysWrap" style="display:none"><label>每幾天</label><input id="f_cycle_days" type="number" min="1" value="30"></div>
+      </div>
+      <p class="hint" id="amountHint" style="display:none"></p>
+
+      <div class="grid2">
+        <div><label>週期</label>
+          <select id="f_cycle">
+            <option value="monthly">每月</option>
+            <option value="bimonthly">每 2 個月</option>
+            <option value="weekly">每週</option>
+            <option value="quarterly">每季</option>
+            <option value="halfyear">每半年</option>
+            <option value="yearly">每年</option>
+            <option value="custom">自訂天數</option>
+          </select>
         </div>
-        <label>首次扣款日 *</label>
-        <input id="f_first_billing" type="date">
+        <div id="cycleDaysWrap" style="display:none"><label>每幾天</label><input id="f_cycle_days" type="number" min="1" value="30"></div>
+      </div>
+
+      <label id="firstBillingLabel">首次扣款日 *</label>
+      <input id="f_first_billing" type="date">
+      <p class="hint" id="taxHint" style="display:none">照稅單填。今年以稅單為準，去年金額只當參考。逾期每超過 3 日加徵 1% 滯納金，最高 10%。</p>
+
+      <div id="taxSection" style="display:none">
         <div class="grid2">
-          <div><label>狀態</label>
-            <select id="f_status">
-              <option value="active">使用中</option>
-              <option value="trial">試用中</option>
-              <option value="paused">已暫停</option>
-            </select>
-          </div>
-          <div id="trialEndWrap" style="display:none"><label>試用到期日</label><input id="f_trial_end" type="date"></div>
+          <div><label>哪一年</label><input id="f_tax_year" type="number" min="2000" max="2100" placeholder="2026"></div>
+          <div><label>稅單金額 *</label><input id="f_tax_amount" type="number" min="0" step="1" placeholder="照稅單填"></div>
         </div>
+      </div>
+
+      <div class="grid2">
+        <div><label>繳費方式</label>
+          <select id="f_payment_mode">
+            <option value="auto">自動扣</option>
+            <option value="manual">手動繳</option>
+          </select>
+        </div>
+        <div><label>狀態</label>
+          <select id="f_status">
+            <option value="active">使用中</option>
+            <option value="trial">試用中</option>
+            <option value="paused">已暫停</option>
+          </select>
+        </div>
+      </div>
+      <div id="trialEndWrap" style="display:none"><label>試用到期日</label><input id="f_trial_end" type="date"></div>
+
+      <div id="ccSection" style="display:none">
         <div class="grid2">
-          <div><label>分類</label>
-            <select id="f_category">
-              <option value="">未分類</option>
-              <option>影音</option><option>音樂</option><option>雲端</option>
-              <option>遊戲</option><option>健身</option><option>購物會員</option>
-              <option>工具</option><option>其他</option>
-            </select>
-          </div>
-          <div><label>付款方式</label><input id="f_pay_method" placeholder="例：信用卡末四碼" maxlength="50"></div>
+          <div><label>每月幾日結帳</label><input id="f_statement_day" type="number" min="1" max="31" placeholder="5"></div>
+          <div><label>每月幾日繳款截止 *</label><input id="f_due_day" type="number" min="1" max="31" placeholder="20"></div>
         </div>
-        <label>備註</label>
-        <textarea id="f_note" maxlength="500"></textarea>
-        <div style="margin-top:14px"><button class="primary block" id="formSave">儲存</button></div>
-      </form>
-    </div>
+        <p class="hint">提醒落在繳款截止日，不是結帳日。</p>
+        <div class="grid2">
+          <div><label>最低應繳（照帳單填）</label><input id="f_min_payment" type="number" min="0" step="1" placeholder="帳單沒寫就留空"></div>
+          <div><label>卡號末四碼</label><input id="f_card_last4" type="text" inputmode="numeric" maxlength="4" placeholder="只存末四碼"></div>
+        </div>
+        <p class="warn-line" id="minPayWarn" style="display:none">只繳最低會生利息。</p>
+        <label style="display:flex;align-items:center;gap:10px;margin-top:16px">
+          <input type="checkbox" id="f_auto_pay" style="width:24px;height:24px;min-height:0"> 已設自動扣繳
+        </label>
+        <label style="display:flex;align-items:center;gap:10px;margin-top:12px">
+          <input type="checkbox" id="f_installment" style="width:24px;height:24px;min-height:0"> 這筆是分期繳
+        </label>
+        <div id="instSection" style="display:none">
+          <div class="grid2">
+            <div><label>分期總金額 *</label><input id="f_total_amount" type="number" min="0" step="1" placeholder="12000"></div>
+            <div><label>總期數 *</label><input id="f_total_installments" type="number" min="1" max="360" placeholder="12"></div>
+          </div>
+          <div class="grid2">
+            <div><label>每期金額</label><input id="f_installment_amount" type="number" min="0" step="1" placeholder="自動算：總額÷期數"></div>
+            <div><label>第一期日 *</label><input id="f_first_installment_date" type="date"></div>
+          </div>
+          <div class="grid2">
+            <div><label>年利率 %（可空）</label><input id="f_interest_rate" type="number" min="0" step="0.01" placeholder="0% 就寫 0"></div>
+            <div><label>每期金額包含</label>
+              <select id="f_interest_included">
+                <option value="">未註明</option>
+                <option value="with_interest">本金＋利息</option>
+                <option value="principal_only">只有本金</option>
+              </select>
+            </div>
+          </div>
+          <p class="hint">每期金額以整數元計，最後一期補尾數（例：10,000 分 3 期，每期 3,333，最後一期 3,334）。循環利息不幫算。</p>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div><label>分類</label>
+          <select id="f_category">
+            <option value="">未分類</option>
+            <option>影音</option><option>音樂</option><option>雲端</option>
+            <option>遊戲</option><option>健身</option><option>購物會員</option>
+            <option>工具</option><option>住</option><option>交通</option>
+            <option>教育</option><option>醫療</option><option>其他</option>
+          </select>
+        </div>
+        <div><label>付款方式備註</label><input id="f_pay_method" placeholder="例：玉山卡" maxlength="50"></div>
+      </div>
+      <label>備註</label>
+      <textarea id="f_note" maxlength="500"></textarea>
+      <div style="margin-top:24px"><button class="primary block" id="formSave">儲存</button></div>
+    </form>
   </section>
 </main>
 
 <nav class="tabbar">
-  <button data-view="view-home" class="on"><span class="ico">🏠</span>首頁</button>
-  <button data-view="view-list"><span class="ico">📝</span>清單</button>
-  <button data-view="view-cal"><span class="ico">📅</span>月曆</button>
-  <button data-view="view-guide"><span class="ico">❓</span>取消指南</button>
-  <button data-view="view-scan"><span class="ico">🔍</span>掃描</button>
-  <button data-view="view-form"><span class="ico">＋</span>新增</button>
+  <button data-view="view-today" class="on">
+    <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="16" y1="2" x2="16" y2="6"/></svg>
+    今天
+  </button>
+  <button data-view="view-list">
+    <svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+    清單
+  </button>
+  <button data-view="view-form">
+    <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    新增
+  </button>
 </nav>
 
 <script src="logic.js"></script>
