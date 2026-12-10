@@ -102,6 +102,36 @@ export const PRICE_CHANGE_KEYWORDS = [
   'price change', 'price increase', 'price adjustment', 'new price'
 ];
 
+/* 退款信號（陳述式才算）：
+ * - 主旨含 退款／refund 直接算：收據主旨不會寫退款。
+ * - 內文只認「已發生」的說法（已退款／退款金額／refunded）；「申請退款」
+ *   「退款政策」這種條件式常出現在收據頁尾（例：Apple 收據），不算。 */
+export const REFUND_KEYWORDS = [
+  '已退款', '退款已完成', '退款完成', '已將款項退回', '款項已退回', '款項退回',
+  '退款金額', '已退費', '退費已完成', '退費金額',
+  'refunded', 'refund issued', 'refund has been', 'your refund', 'refund request',
+  'refund confirmation', 'refund approved', 'refund complete', 'we have refunded',
+  "we've refunded", 'we refunded'
+];
+
+/* 取消信號（陳述式才算）：
+ * - 「已取消／將取消／即將取消」是取消已成定局的說法。
+ * - 裸「取消訂閱」不算：試用到期信常寫「如不想續訂請取消訂閱」（指示，非事實）。
+ * - 另有兩條 regex 抓「訂閱將於…取消」「將於…取消」這種中間夾日期的寫法。 */
+export const CANCEL_KEYWORDS = [
+  '已取消', '將取消', '即將取消', '訂閱已取消', '已取消訂閱',
+  '取消您的訂閱', '取消你訂閱的', '取消了你的訂閱', '取消成功',
+  'subscription cancelled', 'subscription has been cancelled',
+  'has been cancelled', 'has been canceled', 'will be cancelled',
+  'will be canceled', 'is cancelled', 'cancellation confirmed',
+  'cancelled your subscription', 'canceled your subscription'
+];
+
+export const CANCEL_PATTERNS = [
+  /訂閱將[^。\n]{0,30}取消/, // 您的訂閱將於 2027 年 7 月 17 日取消
+  /將於[^。\n]{0,20}取消/     // 將於 2027-07-17 取消
+];
+
 // Gmail list 查詢用：把 pattern 網域組成 from:{...}（Gmail OR 語法）
 export function gmailSearchQuery() {
   const domains = [];

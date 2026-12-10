@@ -3,7 +3,7 @@
  * 輸出：candidate 或 null（不認定為收據就不回傳）。
  * 只抽出訂閱欄位，不保存信件全文；evidence 只留 from/subject/date。
  */
-import { PATTERNS, RECEIPT_KEYWORDS, TRIAL_KEYWORDS, PRICE_CHANGE_KEYWORDS } from './gmail-patterns.js';
+import { PATTERNS, RECEIPT_KEYWORDS, TRIAL_KEYWORDS, PRICE_CHANGE_KEYWORDS, REFUND_KEYWORDS, CANCEL_KEYWORDS, CANCEL_PATTERNS } from './gmail-patterns.js';
 
 function domainOf(from) {
   const m = String(from || '').match(/@([A-Za-z0-9.-]+)/);
@@ -36,6 +36,52 @@ export function matchMerchant(from, subject) {
 
 function hasAny(text, words) {
   return words.some(function (w) { return text.indexOf(w) !== -1; });
+}
+
+/* 大小寫不敏感的包含比對（英文關鍵字用；中文不受 toLowerCase 影響）。 */
+function hasAnyFolded(text, words) {
+  const lower = String(text).toLowerCase();
+  return words.some(function (w) { return lower.indexOf(String(w).toLowerCase()) !== -1; });
+}
+
+/* 退款信：主旨含 退款／refund，或內文出現退款已發生的陳述。
+ * 退款金額是退回的錢，不是扣款，絕不能當成訂閱證據。 */
+export function isRefundEmail(subject, body) {
+  const s = String(subject || '');
+  if (/退款/.test(s) || /refund/i.test(s)) return true;
+  return hasAnyFolded(s + '\n' + String(body || ''), REFUND_KEYWORDS);
+}
+
+/* 取消信：內文或主旨出現取消已成定局的陳述（已取消／將取消／has been cancelled）。
+ * 試用到期信裡的「如不想續訂請取消訂閱」是指示，不算。 */
+export function isCancellationEmail(subject, body) {
+  const hay = String(subject || '') + '\n' + String(body || '');
+  return hasAnyFolded(hay, CANCEL_KEYWORDS) ||
+    CANCEL_PATTERNS.some(function (re) { return re.test(hay); });
+}
+
+/* 扣款日合理區間：月繳的下次扣款日離信件日不超過 45 天（月長＋寄信延遲的寬限）；
+ * 季繳 100 天、半年繳 190 天、年繳 370 天。超出就是垃圾日期（例：取消信殘留的
+ * 結束日、內文誤抓的遠期日），不是合理的下次扣款。
+ * 注意：first_billing 在本站是「下次扣款日」錨點（見既有測試：Netflix 信件日
+ * 11-15、下次扣款日 12-15），所以不能用「未來即無效」的字面規則——
+ * 下次扣款日本來就常落在信件日之後；要比的是「離信件日遠不遠」。 */
+const BILLING_WINDOW_DAYS = { monthly: 45, quarterly: 100, halfyear: 190, yearly: 370 };
+
+function addDays(iso, days) {
+  const d = new Date(iso + 'T00:00:00Z');
+  if (isNaN(d.getTime())) return null;
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function todayStr() { return new Date().toISOString().slice(0, 10); }
+
+export function isPlausibleFirstBilling(firstBilling, anchorDate, cycle) {
+  if (!firstBilling || !anchorDate) return true; // 缺資料不排除
+  const limit = addDays(anchorDate, BILLING_WINDOW_DAYS[cycle] || 45);
+  if (!limit) return true;
+  return firstBilling <= limit; // YYYY-MM-DD 字串可直接比大小
 }
 
 export function classifyKind(text) {
@@ -158,6 +204,8 @@ export function parseReceipt(msg) {
   if (!pattern) return null;
 
   const hay = subject + '\n' + body;
+  if (isRefundEmail(subject, body)) return null; // 退款信：金額是退回的錢，不是扣款
+  if (isCancellationEmail(subject, body)) return null; // 取消信：已取消的訂閱不進候選
   if (!hasAny(hay, RECEIPT_KEYWORDS) && !hasAny(hay.toLowerCase(), ['receipt', 'payment', 'charged', 'billed', 'subscription', 'trial', 'price'])) {
     return null; // 無收據信號（行銷信）
   }
@@ -180,9 +228,16 @@ export function parseReceipt(msg) {
     trial_end = billingDate;
     first_billing = billingDate; // 試用結束即轉付費，錨點取到期日
   }
+  // 只有收據類才驗扣款日合理性：試用到期日、漲價生效日本來就可能在未來。
+  if (kind === 'receipt' && !isPlausibleFirstBilling(first_billing, date || todayStr(), pattern.cycle)) {
+    return null; // 扣款日離信件日太遠（例：取消信殘留的結束日被誤抓），不是合理的下次扣款
+  }
 
+  // 高信心只給真正的收據／續訂通知：網域命中＋主旨命中商家＋信件內確實抓到金額。
+  // 共用網域（例：googleplay.com 同時是 YouTube／Google One）只憑網域命中、
+  // 或金額是拿商家預設價補的，都降級，不給 high。
   const confidence =
-    (domainOf(from) && domainMatches(pattern, domainOf(from)) && money) ? 'high' :
+    (domainOf(from) && domainMatches(pattern, domainOf(from)) && subjectMatches(pattern, subject) && money) ? 'high' :
     (money ? 'medium' : 'low');
 
   return {
