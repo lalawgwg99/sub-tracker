@@ -30,7 +30,9 @@ export async function ensureSchema(env) {
       { status: 500, headers: { 'Content-Type': 'application/json' } }
     );
   }
-  await env.DB.exec(SCHEMA);
+  // 2026-12-10 實測：exec(SCHEMA) 報 D1_EXEC_ERROR incomplete input；
+  // 同一 SQL 改走 prepare().run() 可正常建表，故改用後者。
+  await env.DB.prepare(SCHEMA).run();
   return null;
 }
 
