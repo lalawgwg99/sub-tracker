@@ -556,9 +556,16 @@
   $('f_cycle').addEventListener('change', toggleFormParts);
   $('f_status').addEventListener('change', toggleFormParts);
 
-  $('presetChips').innerHTML = PRESETS.map(function (p, i) {
-    return '<button type="button" data-preset="' + i + '">' + esc(p.name) +
-      (p.amount ? ' ' + p.amount : ' 金額自填') + '</button>';
+  var PRESET_CATS = ['影音', '音樂', '遊戲', '雲端', '工具', '購物會員', '健身', '教育', '住', '其他'];
+  $('presetChips').innerHTML = PRESET_CATS.map(function (cat) {
+    var items = PRESETS.map(function (p, i) { return { p: p, i: i }; })
+      .filter(function (x) { return (x.p.category || '其他') === cat; });
+    if (!items.length) return '';
+    return '<div class="preset-group"><p class="preset-cat">' + cat + '</p><div class="chips">' +
+      items.map(function (x) {
+        return '<button type="button" data-preset="' + x.i + '">' + esc(x.p.name) +
+          (x.p.amount ? ' ' + x.p.amount : ' 金額自填') + '</button>';
+      }).join('') + '</div></div>';
   }).join('');
   document.querySelectorAll('#presetChips [data-preset]').forEach(function (b) {
     b.addEventListener('click', function () {
