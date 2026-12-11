@@ -405,6 +405,8 @@
     var isTax = t === 'tax';
     $('taxSection').style.display = isTax ? 'block' : 'none';
     $('taxHint').style.display = isTax ? 'block' : 'none';
+    $('amountRow').style.display = isTax ? 'none' : '';
+    $('cycleRow').style.display = isTax ? 'none' : '';
     $('firstBillingLabel').textContent = isTax ? '最後繳款日 *' : '首次扣款日 *';
     if (isTax) {
       $('f_payment_mode').value = 'manual';
