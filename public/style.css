@@ -7,7 +7,7 @@
   --bg: #f6f3ef;
   --surface: #fdfcf9;
   --ink: #211d19;
-  --muted: #8a8078;
+  --muted: #6f655c;
   --line: #e4ded6;
   --red: #c23b2e;
   --red-soft: #fbe9e6;
@@ -123,7 +123,7 @@ details.fold > summary {
   display: flex; justify-content: space-between; align-items: center;
 }
 details.fold > summary::-webkit-details-marker { display: none; }
-details.fold > summary .chev { font-size: 12px; color: var(--muted); font-weight: 400; }
+details.fold > summary .chev { font-size: 12px; color: var(--muted); font-weight: 400; margin-left: auto; margin-right: 8px; }
 details.fold > summary::after {
   content: "⌄"; font-size: 16px; color: var(--muted); line-height: 1;
   transition: transform 200ms ease-out;
@@ -155,7 +155,7 @@ button {
   transition: transform 150ms ease-out, background-color 150ms ease-out, color 150ms ease-out, opacity 150ms ease-out;
 }
 button:active { transform: scale(0.97); }
-button.text-btn { color: var(--ink); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+button.text-btn { color: var(--ink); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; padding: 10px 6px; }
 button.text-btn.red { color: var(--red); }
 button.text-btn:disabled { opacity: 0.4; text-decoration: none; cursor: default; }
 button.ghost {
@@ -273,3 +273,5 @@ nav.tabbar button.on { color: var(--ink); font-weight: 700; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }

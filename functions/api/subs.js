@@ -325,10 +325,27 @@ export async function claimLegacyData(env, userId) {
     } catch (e) { /* 表或欄位不存在時忽略 */ }
   }
   try {
-    const r = await env.DB.prepare(
-      'UPDATE gmail_accounts SET user_id = ? WHERE user_id = \'legacy\''
-    ).bind(userId).run();
-    out.gmail = (r.meta && r.meta.changes) || 0;
+    // Gmail token 認領要驗所有權（稽核 P1）：legacy 列的 email 與登入 email
+    // 一致才認領；不一致就刪除該 token 列（要求重新授權），絕不讓第二位
+    // 使用者繼承別人的 refresh token 去讀別人的信箱。
+    const legacy = await env.DB.prepare(
+      "SELECT email FROM gmail_accounts WHERE user_id = 'legacy'"
+    ).first();
+    if (legacy) {
+      const owner = String(legacy.email || '').trim().toLowerCase();
+      if (owner && owner === String(userId).trim().toLowerCase()) {
+        const r = await env.DB.prepare(
+          "UPDATE gmail_accounts SET user_id = ? WHERE user_id = 'legacy'"
+        ).bind(userId).run();
+        out.gmail = (r.meta && r.meta.changes) || 0;
+      } else {
+        await env.DB.prepare(
+          "DELETE FROM gmail_accounts WHERE user_id = 'legacy'"
+        ).run();
+        out.gmail = 0;
+        out.gmailLegacyDeleted = true;
+      }
+    }
   } catch (e) { /* 忽略 */ }
   return out;
 }

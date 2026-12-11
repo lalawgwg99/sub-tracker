@@ -4,7 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f6f3ef">
-<title>訂閱管家</title>
+<meta name="description" content="訂閱、信用卡、生活帳單、稅費的到期提醒：Gmail 收據掃描找訂閱、到期前提醒，不碰你的銀行帳號。">
+<meta property="og:title" content="訂閱管家">
+<meta property="og:description" content="每月自動扣款、忘記繳會被罰錢的東西，集中一處提醒。">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="zh_TW">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="訂閱管家">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>訂閱管家｜訂閱・帳單・信用卡到期提醒</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -46,7 +57,7 @@
     </details>
 
     <details class="fold" id="foldCal">
-      <summary>月曆 <span class="chev">紅點自動扣 · 黑點手動繳</span></summary>
+      <summary>月曆 <span class="chev">紅點自動扣 · 深色點手動繳</span></summary>
       <div class="fold-body">
         <div class="cal-head">
           <button id="calPrev" aria-label="上個月">‹</button>
@@ -54,7 +65,8 @@
           <button id="calNext" aria-label="下個月">›</button>
         </div>
         <div class="cal-grid" id="calGrid"></div>
-        <div class="foot-note">紅點自動扣、黑點手動繳（含試用轉付費）。</div>
+        <div id="calDayList" class="muted" style="margin-top:10px"></div>
+        <div class="foot-note">紅點自動扣、深色點手動繳（含試用轉付費）。點日期看當天項目。</div>
       </div>
     </details>
 
@@ -65,24 +77,24 @@
         <div id="catBars" style="margin-top:12px"><div class="muted">載入中…</div></div>
         <div class="muted" style="margin-top:20px">年度總計 <strong id="statYearTotal" style="color:var(--ink)">–</strong></div>
         <div id="catBarsYear" style="margin-top:12px"><div class="muted">載入中…</div></div>
-        <div class="foot-note">USD 以 1:32 換算台幣；年繳以月平均計入。數字為估算。年度算法：年繳取原價，其餘月平均 ×12；分期取剩餘總額。各分類年總額加總＝年度總計。</div>
+        <div class="foot-note">USD 以 1:32 換算台幣；年繳以月平均計入。數字為估算。年度算法：年繳取原價，其餘月平均 ×12；分期取剩餘總額。分類與年度統計不計信用卡本期應繳，避免跟卡上訂閱重複計算；下月預估含信用卡應繳，是下個月實際要出去的錢。</div>
       </div>
     </details>
 
     <details class="fold" id="foldExport">
       <summary>匯出與行事曆 <span class="chev">CSV · JSON · .ics</span></summary>
       <div class="fold-body">
-        <p class="muted" style="margin-top:0">行事曆：用手機行事曆訂閱，扣款日前一天提醒；不用交出行事曆帳號密碼。</p>
+        <p class="muted" style="margin-top:0">行事曆：用手機行事曆訂閱，扣款日前一天提醒；不用交出行事曆帳號密碼。第一次先建立專用密碼，再按訂閱。</p>
         <div class="btnrow">
+          <button class="ghost" id="feedTokenBtn">建立行事曆專用密碼</button>
+          <button class="ghost danger" id="feedTokenRevokeBtn" style="display:none">撤銷專用密碼</button>
+        </div>
+        <div id="feedTokenOut" class="muted" style="margin-top:8px"></div>
+        <div class="btnrow" style="margin-top:12px">
           <button class="primary" id="calWebcalBtn">訂閱行事曆</button>
           <button class="ghost" id="calDownloadBtn">下載 .ics</button>
         </div>
-        <p class="muted" style="margin-top:20px">行事曆訂閱權杖：手機行事曆 App 用 webcal 訂閱時送不出登入狀態，改用這組權杖。只顯示一次，存在你的手機上；外洩就撤銷重建。</p>
-        <div class="btnrow">
-          <button class="ghost" id="feedTokenBtn">建立行事曆訂閱權杖</button>
-          <button class="ghost danger" id="feedTokenRevokeBtn" style="display:none">撤銷權杖</button>
-        </div>
-        <div id="feedTokenOut" class="muted" style="margin-top:8px"></div>
+        <p class="foot-note">專用密碼只顯示一次、存在這支手機上；外洩就撤銷重建。還沒建立就按訂閱，行事曆會抓不到資料。</p>
         <p class="muted" style="margin-top:20px">匯出：把目前清單存成檔案，換手機、備份都方便。</p>
         <div class="btnrow">
           <button class="ghost" id="exportCsvBtn">匯出 CSV</button>
@@ -101,6 +113,7 @@
       <summary>掃描 Gmail 收據 <span class="chev">唯讀 · 勾選才匯入</span></summary>
       <div class="fold-body">
         <p class="muted" style="margin-top:0">唯讀授權，只讀過去 12 個月的收據信，抓出商家、金額、週期與續訂日；<strong style="color:var(--ink)">勾選確認後才匯入</strong>，不自動寫入、不存信件全文。</p>
+        <p class="foot-note">先講清楚：這是個人開發的工具，沒有送 Google 審核，連接時 Google 會跳「尚未驗證此應用程式」警告，點「進階 → 前往」即可。Google 的授權範圍寫的是唯讀全部信件，但程式只查詢已知商家寄的收據信，查詢條件寫死在程式裡。不想授權也能手動新增，功能不受影響。</p>
         <div id="gmailStatus" class="muted" style="margin:10px 0">檢查連接狀態…</div>
         <div class="btnrow">
           <button class="primary" id="gmailConnect">連接 Gmail</button>
@@ -114,8 +127,8 @@
           <div class="muted" style="margin-bottom:6px">只匯入有勾選的項目；已有訂閱的不會重複匯入。</div>
           <div id="candList"></div>
           <div style="margin-top:12px"><button class="primary block" id="gmailImport">確認匯入已勾選</button></div>
-          <div id="importResult" class="muted" style="margin-top:8px"></div>
         </div>
+        <div id="importResult" class="muted" style="margin-top:8px"></div>
         <div id="unparsedCard" style="display:none">
           <h3 style="font-size:15px;margin:16px 0 4px">未辨識的信件</h3>
           <div id="unparsedList" class="muted"></div>
@@ -127,10 +140,13 @@
       <summary>隱私與資料 <span class="chev">斷開 · 刪除</span></summary>
       <div class="fold-body">
         <p class="muted" style="margin-top:0">我們不存信件全文、不存銀行帳號、不存完整卡號。Gmail 授權可隨時中斷，token 會一併刪除。</p>
+        <p class="muted">資料存在 Cloudflare（Pages＋D1）；存的是名稱、金額、日期、分類、卡號末四碼，Gmail 授權 token 加密儲存。蒐集目的只有到期提醒；保存到你刪除為止；查詢、匯出、刪除站內都有按鈕。</p>
+        <p class="muted">提醒目前顯示在站內清單（email 提醒開通中）。提醒是輔助，重要帳單請同時設銀行自動扣繳，不要只靠這裡。</p>
+        <p class="muted">目前免費使用；未來若收費，匯出與刪除永遠免費，不會鎖你的資料。</p>
         <div class="btnrow">
           <button class="ghost danger" id="deleteAllBtn">刪除我的全部資料</button>
         </div>
-        <p class="foot-note">按下去會刪掉所有訂閱、價格紀錄、掃描候選跟 Gmail 授權，不留備份，無法復原。</p>
+        <p class="foot-note">按下去會立即刪掉站上所有訂閱、價格紀錄、掃描候選跟 Gmail 授權，無法復原。系統每週備份會在 8 週內自然淘汰。</p>
       </div>
     </details>
   </section>
@@ -292,7 +308,7 @@
   </section>
 </main>
 
-<footer class="site foot-note">聯絡我們：<a href="mailto:mumu9988@muse.ai">mumu9988@muse.ai</a></footer>
+<footer class="site foot-note">個人開發維護，問題或建議寄 <a href="mailto:mumu9988@muse.ai">mumu9988@muse.ai</a></footer>
 
 <nav class="tabbar">
   <button data-view="view-today" class="on">

@@ -6,6 +6,9 @@
  *
  * 比對分數：網域命中 +2、主旨關鍵字命中 +2；>= 2 才認定。
  * 順序重要：較具體的放前面（例：iCloud 要在 Apple 通用條目前）。
+ * requireSubject：共用網域（google.com／googleplay.com／apple.com／itunes.com）
+ * 寄來的信太多種（一次性購買、訂單、出貨），僅憑網域不得認定，
+ * 主旨關鍵字沒命中就直接不成立（2026-12-10 白帽稽核 P1）。
  */
 
 export const PATTERNS = [
@@ -22,27 +25,27 @@ export const PATTERNS = [
     defaultAmount: 149, defaultCurrency: 'TWD', currencyHint: 'TWD'
   },
   {
-    key: 'youtube', name: 'YouTube Premium', category: '影音', cycle: 'monthly',
+    key: 'youtube', requireSubject: true, name: 'YouTube Premium', category: '影音', cycle: 'monthly',
     domains: ['google.com', 'youtube.com', 'googleplay.com'],
     subjects: [/youtube premium/i, /YouTube Premium/],
     defaultAmount: 199, defaultCurrency: 'TWD', currencyHint: 'TWD'
   },
   {
-    key: 'google-one', name: 'Google One 100GB', category: '雲端', cycle: 'monthly',
+    key: 'google-one', requireSubject: true, name: 'Google One 100GB', category: '雲端', cycle: 'monthly',
     domains: ['google.com', 'googleplay.com'],
     subjects: [/google one/i],
     defaultAmount: 65, defaultCurrency: 'TWD', currencyHint: 'TWD'
   },
   {
-    key: 'icloud', name: 'iCloud+', category: '雲端', cycle: 'monthly',
+    key: 'icloud', requireSubject: true, name: 'iCloud+', category: '雲端', cycle: 'monthly',
     domains: ['apple.com', 'email.apple.com', 'itunes.com'],
     subjects: [/icloud/i],
     defaultAmount: 90, defaultCurrency: 'TWD', currencyHint: 'TWD'
   },
   {
-    key: 'apple', name: 'Apple', category: '其他', cycle: 'monthly',
+    key: 'apple', requireSubject: true, name: 'Apple', category: '其他', cycle: 'monthly',
     domains: ['apple.com', 'email.apple.com', 'itunes.com'],
-    subjects: [/APPLE\.COM\/BILL/i, /\bapple\b/i, /App Store/i, /收據/],
+    subjects: [/APPLE\.COM\/BILL/i, /\bapple\b/i, /App Store/i], // 不放裸「收據」：一次性購買收據主旨也寫收據
     defaultAmount: null, defaultCurrency: 'TWD', currencyHint: 'TWD'
   },
   {
@@ -115,21 +118,49 @@ export const REFUND_KEYWORDS = [
 ];
 
 /* 取消信號（陳述式才算）：
- * - 「已取消／將取消／即將取消」是取消已成定局的說法。
+ * - STRONG：取消已成定局的過去式陳述，全文命中即算（已取消／has been cancelled）。
+ * - WEAK：未來式（將取消／will be cancelled）——續訂提醒信與試用到期信也會這樣寫，
+ *   必須先剔除指示性句子（自動續訂／若要取消／如需取消／unless…）再判定；
+ *   will be cancelled 在試用語境下是「試用結束不續訂就取消」，不算取消信。
  * - 裸「取消訂閱」不算：試用到期信常寫「如不想續訂請取消訂閱」（指示，非事實）。
- * - 另有兩條 regex 抓「訂閱將於…取消」「將於…取消」這種中間夾日期的寫法。 */
-export const CANCEL_KEYWORDS = [
-  '已取消', '將取消', '即將取消', '訂閱已取消', '已取消訂閱',
-  '取消您的訂閱', '取消你訂閱的', '取消了你的訂閱', '取消成功',
+ * - 另有兩條 regex 抓「訂閱將於…取消」「將於…取消」這種中間夾日期的寫法。
+ * （2026-12-10 白帽稽核 P1：續訂提醒信被誤殺、試用到期信漏判） */
+export const CANCEL_STRONG_KEYWORDS = [
+  '已取消', '訂閱已取消', '已取消訂閱', '取消成功',
   'subscription cancelled', 'subscription has been cancelled',
-  'has been cancelled', 'has been canceled', 'will be cancelled',
-  'will be canceled', 'is cancelled', 'cancellation confirmed',
+  'has been cancelled', 'has been canceled', 'is cancelled',
+  'cancellation confirmed',
   'cancelled your subscription', 'canceled your subscription'
+];
+
+export const CANCEL_WEAK_KEYWORDS = [
+  '將取消', '即將取消',
+  '取消您的訂閱', '取消你訂閱的', '取消了你的訂閱',
+  'will be cancelled', 'will be canceled'
+];
+
+/* 相容舊引用：STRONG + WEAK 全表（判定邏輯請用 isCancellationEmail，不要直接掃全表） */
+export const CANCEL_KEYWORDS = CANCEL_STRONG_KEYWORDS.concat(CANCEL_WEAK_KEYWORDS);
+
+/* 指示性句子標記：含這些的句子是在「教使用者怎麼取消／提醒會自動續訂」，
+ * 不是取消已成定局，判定 WEAK 前先整句剔除。 */
+export const CANCEL_INDICATIVE_MARKERS = [
+  '自動續訂', '若要取消', '如需取消', '如不想續訂', '不想續訂', '請取消',
+  'unless', 'if you want to cancel', 'to cancel your', 'cancel anytime'
 ];
 
 export const CANCEL_PATTERNS = [
   /訂閱將[^。\n]{0,30}取消/, // 您的訂閱將於 2027 年 7 月 17 日取消
   /將於[^。\n]{0,20}取消/     // 將於 2027-07-17 取消
+];
+
+/* 扣款失敗信號：付款沒成功就不是使用中訂閱的證據（2026-12-10 白帽稽核 P1）。
+ * 與退款／取消同級先排除；「請更新付款方式」單獨出現不算（到期提醒也會寫）。 */
+export const FAILURE_KEYWORDS = [
+  '付款失敗', '扣款失敗', '無法扣款', '扣款未成功', '付款未成功', '授權失敗',
+  'payment failed', 'payment failure', "couldn't charge", 'could not charge',
+  'payment declined', 'card declined', 'charge failed', 'billing failed',
+  'unable to charge', 'payment unsuccessful'
 ];
 
 // Gmail list 查詢用：把 pattern 網域組成 from:{...}（Gmail OR 語法）

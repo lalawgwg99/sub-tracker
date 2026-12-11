@@ -323,7 +323,7 @@
     var out = {};
     (subs || []).forEach(function (s) {
       if (!isLive(s)) return;
-      var c = s.category || '未分類';
+      var c = s.category || '其他';
       out[c] = (out[c] || 0) + annualTWD(s);
     });
     Object.keys(out).forEach(function (k) { out[k] = Math.round(out[k]); });

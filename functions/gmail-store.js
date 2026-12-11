@@ -2,7 +2,7 @@
  * 表（v3：帳號隔離）：
  *   gmail_accounts(user_id 主鍵, email, refresh_token_enc, iv, created_at, updated_at)
  *     — 一人一組 token；舊 id=1 單行由 ensureGmailSchema 重建並歸 'legacy'，
- *       首次登入由 claimLegacyData 認領。
+ *       首次登入由 claimLegacyData 認領（須比對 email 所有權，不一致即刪除）。
  *   gmail_oauth_state(state, created_at) — OAuth state 一次性驗證，10 分鐘有效
  * subs 表加 source / source_ref 欄位（匯入來源追蹤、依 Gmail 訊息 id 去重）。
  */
