@@ -193,6 +193,14 @@ form.f .warn-line { font-size: 13px; color: var(--red); margin: 6px 0 0; }
   transition: background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out;
 }
 .seg button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.seg.tight button { padding: 8px 10px; }
+.seg.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); }
+.seg.grid3 button { width: 100%; }
+/* 儲存鈕固定在底部（tabbar 上方），表單再長都不用滑到底 */
+.save-bar {
+  position: sticky; z-index: 5; margin-top: 24px;
+  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 10px);
+}
 
 /* 月曆：表格准框，但用細線不用卡片 */
 .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }

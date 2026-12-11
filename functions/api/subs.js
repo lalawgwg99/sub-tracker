@@ -156,7 +156,7 @@ const FIELDS = ['name', 'amount', 'currency', 'cycle', 'cycle_days',
 const VALID_CYCLES = ['weekly', 'monthly', 'bimonthly', 'quarterly', 'halfyear', 'yearly', 'custom'];
 const VALID_STATUS = ['trial', 'active', 'paused', 'cancelled'];
 const VALID_TYPES = ['subscription', 'credit_card', 'bill', 'loan_insurance', 'tax'];
-const VALID_PAYMENT_MODES = ['auto', 'manual'];
+const VALID_PAYMENT_MODES = ['auto', 'auto_min', 'manual']; // auto_min＝信用卡自動扣最低
 const VALID_INTEREST_INCLUDED = ['with_interest', 'principal_only', ''];
 
 function intOrNull(v, min, max) {

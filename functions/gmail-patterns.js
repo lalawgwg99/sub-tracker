@@ -58,7 +58,7 @@ export const PATTERNS = [
     defaultAmount: 149, defaultCurrency: 'TWD', currencyHint: 'TWD'
   },
   {
-    key: 'chatgpt', name: 'ChatGPT', category: '工具', cycle: 'monthly',
+    key: 'chatgpt', name: 'ChatGPT', category: 'AI／軟體', cycle: 'monthly',
     domains: ['openai.com'],
     subjects: [/chatgpt/i, /openai/i],
     defaultAmount: 20, defaultCurrency: 'USD', currencyHint: 'USD'

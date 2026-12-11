@@ -144,83 +144,68 @@
       <div class="seg" id="typeSeg">
         <button type="button" data-type="subscription" class="on">訂閱</button>
         <button type="button" data-type="credit_card">信用卡</button>
-        <button type="button" data-type="bill">生活帳單</button>
-        <button type="button" data-type="loan_insurance">貸款保險</button>
-        <button type="button" data-type="tax">年度稅費</button>
+        <button type="button" data-type="bill">帳單</button>
+        <button type="button" data-type="loan_insurance">貸險</button>
+        <button type="button" data-type="tax">稅費</button>
       </div>
+      <p class="hint" id="typeHint"></p>
       <input type="hidden" id="f_type" value="subscription">
 
-      <label>名稱 *</label>
-      <input id="f_name" placeholder="例：Netflix" maxlength="100">
-
-      <div id="catWrap"><label>分類</label>
-        <select id="f_category"></select>
-      </div>
-
-      <div class="grid2" id="amountRow">
-        <div><label id="amountLabel">金額 *</label><input id="f_amount" type="number" min="0" step="0.01" placeholder="390"></div>
-        <div><label>幣別</label>
-          <select id="f_currency"><option value="TWD">TWD</option><option value="USD">USD</option></select>
+      <!-- 模板 A：訂閱／帳單／貸險（固定扣款型） -->
+      <div id="tplA">
+        <label>名稱 *</label>
+        <input id="a_name" placeholder="例：Netflix" maxlength="100" list="nameSuggest">
+        <datalist id="nameSuggest"></datalist>
+        <div class="grid2" id="a_amount_row">
+          <div><label id="a_amount_label">金額 *</label><input id="a_amount" type="number" min="0" step="0.01" placeholder="390"></div>
+          <div><label>幣別</label>
+            <select id="a_currency"><option value="TWD">TWD</option><option value="USD">USD</option></select>
+          </div>
         </div>
-      </div>
-      <p class="hint" id="amountHint" style="display:none"></p>
-
-      <div class="grid2" id="cycleRow">
-        <div><label>週期</label>
-          <select id="f_cycle">
-            <option value="monthly">每月</option>
-            <option value="bimonthly">每 2 個月</option>
-            <option value="weekly">每週</option>
-            <option value="quarterly">每季</option>
-            <option value="halfyear">每半年</option>
-            <option value="yearly">每年</option>
-            <option value="custom">自訂天數</option>
-          </select>
+        <p class="hint" id="a_amount_hint" style="display:none"></p>
+        <div class="grid2" id="a_cycle_row">
+          <div><label>週期</label>
+            <select id="a_cycle">
+              <option value="monthly">每月</option>
+              <option value="bimonthly">每 2 個月</option>
+              <option value="yearly">每年</option>
+              <option value="quarterly">每季</option>
+              <option value="halfyear">每半年</option>
+              <option value="weekly">每週</option>
+              <option value="custom">自訂天數</option>
+            </select>
+          </div>
+          <div><label id="a_date_label">下次扣款日 *</label><input id="a_date" type="date"></div>
         </div>
-        <div id="cycleDaysWrap" style="display:none"><label>每幾天</label><input id="f_cycle_days" type="number" min="1" value="30"></div>
-      </div>
-
-      <label id="firstBillingLabel">首次扣款日 *</label>
-      <input id="f_first_billing" type="date">
-      <p class="hint" id="taxHint" style="display:none">照稅單填。今年以稅單為準，去年金額只當參考。逾期每超過 3 日加徵 1% 滯納金，最高 10%。</p>
-
-      <div id="taxSection" style="display:none">
-        <div class="grid2">
-          <div><label>哪一年</label><input id="f_tax_year" type="number" min="2000" max="2100" placeholder="2026"></div>
-          <div><label>稅單金額 *</label><input id="f_tax_amount" type="number" min="0" step="1" placeholder="照稅單填"></div>
-        </div>
-      </div>
-
-      <div id="ccSection" style="display:none">
-        <div class="grid2">
-          <div><label>每月幾日結帳</label><input id="f_statement_day" type="number" min="1" max="31" placeholder="5"></div>
-          <div><label>每月幾日繳款截止 *</label><input id="f_due_day" type="number" min="1" max="31" placeholder="20"></div>
-        </div>
-        <p class="hint">提醒落在繳款截止日，不是結帳日。</p>
-        <div class="grid2">
-          <div><label>最低應繳（照帳單填）</label><input id="f_min_payment" type="number" min="0" step="1" placeholder="帳單沒寫就留空"></div>
-          <div><label>卡號末四碼</label><input id="f_card_last4" type="text" inputmode="numeric" maxlength="4" placeholder="只存末四碼"></div>
-        </div>
-        <p class="warn-line" id="minPayWarn" style="display:none">只繳最低會生利息。</p>
-        <label style="display:flex;align-items:center;gap:10px;margin-top:16px">
-          <input type="checkbox" id="f_auto_pay" style="width:24px;height:24px;min-height:0"> 已設自動扣繳
+        <div id="a_cycle_days_wrap" style="display:none"><label>每幾天</label><input id="a_cycle_days" type="number" min="1" value="30"></div>
+        <p class="hint" id="a_cycle_hint" style="display:none">年繳項目將於扣款前 14 天提醒，讓你有時間決定要不要續。</p>
+        <label id="a_trial_wrap" style="display:flex;align-items:center;gap:10px;margin-top:14px">
+          <input type="checkbox" id="a_trial" style="width:24px;height:24px;min-height:0"> 免費試用中（到期自動扣款）
         </label>
-        <label style="display:flex;align-items:center;gap:10px;margin-top:12px">
-          <input type="checkbox" id="f_installment" style="width:24px;height:24px;min-height:0"> 這筆是分期繳
-        </label>
-        <div id="instSection" style="display:none">
+        <label>繳費方式</label>
+        <div class="seg" id="a_pay_seg">
+          <button type="button" data-v="auto" class="on">自動扣款</button>
+          <button type="button" data-v="manual">手動繳費</button>
+        </div>
+        <div id="a_pay_method_wrap"><label>扣款卡片／帳戶</label>
+          <input id="a_pay_method" placeholder="例：玉山卡" maxlength="50" list="cardSuggest">
+          <datalist id="cardSuggest"></datalist>
+        </div>
+        <label>分類</label>
+        <select id="a_category"></select>
+        <div id="a_inst" style="display:none">
           <div class="grid2">
-            <div><label>分期總金額 *</label><input id="f_total_amount" type="number" min="0" step="1" placeholder="12000"></div>
-            <div><label>總期數 *</label><input id="f_total_installments" type="number" min="1" max="360" placeholder="12"></div>
+            <div><label>分期總金額 *</label><input id="a_total_amount" type="number" min="0" step="1" placeholder="12000"></div>
+            <div><label>總期數 *</label><input id="a_total_installments" type="number" min="1" max="360" placeholder="12"></div>
           </div>
           <div class="grid2">
-            <div><label>每期金額</label><input id="f_installment_amount" type="number" min="0" step="1" placeholder="自動算：總額÷期數"></div>
-            <div><label>第一期日 *</label><input id="f_first_installment_date" type="date"></div>
+            <div><label>每期金額</label><input id="a_installment_amount" type="number" min="0" step="1" placeholder="自動算：總額÷期數"></div>
+            <div><label>第一期日 *</label><input id="a_first_installment_date" type="date"></div>
           </div>
           <div class="grid2">
-            <div><label>年利率 %（可空）</label><input id="f_interest_rate" type="number" min="0" step="0.01" placeholder="0% 就寫 0"></div>
+            <div><label>年利率 %（可空）</label><input id="a_interest_rate" type="number" min="0" step="0.01" placeholder="0% 就寫 0"></div>
             <div><label>每期金額包含</label>
-              <select id="f_interest_included">
+              <select id="a_interest_included">
                 <option value="">未註明</option>
                 <option value="with_interest">本金＋利息</option>
                 <option value="principal_only">只有本金</option>
@@ -229,30 +214,80 @@
           </div>
           <p class="hint">每期金額以整數元計，最後一期補尾數（例：10,000 分 3 期，每期 3,333，最後一期 3,334）。循環利息不幫算。</p>
         </div>
+        <details class="fold" id="a_fold"><summary>更多設定</summary><div class="fold-body">
+          <label>備註</label>
+          <textarea id="a_note" maxlength="500"></textarea>
+        </div></details>
       </div>
 
-      <div class="grid2">
-        <div><label>繳費方式</label>
-          <select id="f_payment_mode">
-            <option value="auto">自動扣</option>
-            <option value="manual">手動繳</option>
-          </select>
+      <!-- 模板 B：信用卡 -->
+      <div id="tplB" style="display:none">
+        <label>銀行與卡名 *</label>
+        <input id="b_name" placeholder="例：玉山 U Bear" maxlength="100">
+        <div class="grid2">
+          <div><label>每月結帳日</label><input id="b_statement_day" type="number" min="1" max="31" placeholder="25"></div>
+          <div><label>每月繳款截止日 *</label><input id="b_due_day" type="number" min="1" max="31" placeholder="10"></div>
         </div>
-        <div><label>狀態</label>
-          <select id="f_status">
-            <option value="active">使用中</option>
-            <option value="trial">試用中</option>
-            <option value="paused">已暫停</option>
-          </select>
+        <p class="hint" id="b_cc_hint">提醒落在繳款截止日，不是結帳日。</p>
+        <label>繳費方式</label>
+        <div class="seg tight" id="b_pay_seg">
+          <button type="button" data-v="auto" class="on">自動扣（全額）</button>
+          <button type="button" data-v="auto_min">自動扣（最低）</button>
+          <button type="button" data-v="manual">手動繳費</button>
         </div>
+        <p class="hint" id="b_pay_hint">扣款日前會提醒你確認帳戶餘額夠不夠。</p>
+        <details class="fold" id="b_fold"><summary>更多設定</summary><div class="fold-body">
+          <label>本期應繳金額</label>
+          <input id="b_amount" type="number" min="0" step="1" placeholder="還沒收到帳單可留空">
+          <div class="grid2">
+            <div><label>最低應繳（照帳單填）</label><input id="b_min_payment" type="number" min="0" step="1" placeholder="帳單沒寫就留空"></div>
+            <div><label>卡號末四碼</label><input id="b_card_last4" type="text" inputmode="numeric" maxlength="4" placeholder="只存末四碼"></div>
+          </div>
+          <p class="warn-line" id="b_min_warn" style="display:none">只繳最低會生利息。</p>
+          <label>備註</label>
+          <textarea id="b_note" maxlength="500"></textarea>
+        </div></details>
       </div>
-      <div id="trialEndWrap" style="display:none"><label>試用到期日</label><input id="f_trial_end" type="date"></div>
 
-      <label>付款方式備註</label>
-      <input id="f_pay_method" placeholder="例：玉山卡" maxlength="50">
-      <label>備註</label>
-      <textarea id="f_note" maxlength="500"></textarea>
-      <div style="margin-top:24px"><button class="primary block" id="formSave">儲存</button></div>
+      <!-- 模板 C：年度稅費 -->
+      <div id="tplC" style="display:none">
+        <label>稅目</label>
+        <div class="seg grid3" id="c_tax_seg">
+          <button type="button" data-v="牌照稅" class="on">牌照稅</button>
+          <button type="button" data-v="房屋稅">房屋稅</button>
+          <button type="button" data-v="所得稅">所得稅</button>
+          <button type="button" data-v="燃料費">燃料費</button>
+          <button type="button" data-v="地價稅">地價稅</button>
+          <button type="button" data-v="其他">其他</button>
+        </div>
+        <label>名稱 *</label>
+        <input id="c_name" placeholder="例：牌照稅" maxlength="100">
+        <label>繳納截止日 *</label>
+        <input id="c_date" type="date">
+        <p class="hint">照稅單填。逾期每超過 3 日加徵 1% 滯納金，最高 10%。</p>
+        <label>稅單金額</label>
+        <input id="c_amount" type="number" min="0" step="1" placeholder="還沒收到稅單可留空，先建提醒">
+        <label>繳費方式</label>
+        <div class="seg" id="c_pay_seg">
+          <button type="button" data-v="manual" class="on">手動繳費</button>
+          <button type="button" data-v="auto">自動扣款</button>
+        </div>
+        <details class="fold" id="c_fold"><summary>更多設定</summary><div class="fold-body">
+          <label>課稅年度</label>
+          <input id="c_tax_year" type="number" min="2000" max="2100">
+          <label>備註</label>
+          <textarea id="c_note" maxlength="500"></textarea>
+        </div></details>
+      </div>
+
+      <div id="statusRow" style="display:none"><label>狀態</label>
+        <select id="f_status">
+          <option value="active">使用中</option>
+          <option value="paused">已暫停</option>
+        </select>
+      </div>
+
+      <div class="save-bar"><button class="primary block" id="formSave">儲存</button></div>
     </form>
   </section>
 </main>
