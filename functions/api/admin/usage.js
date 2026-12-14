@@ -8,7 +8,7 @@
  *   last_run：今天提醒執行的進度（run_id、done、sent_count、total_users）
  * 數字到 90 封就該注意：提醒會停寄，隔天繼續。
  */
-import { requireAuth } from '../../auth.js';
+import { requireAdmin } from '../../auth.js';
 import { ensureReminderSchema, getSentToday, getDeferredToday, getRun, todayRunId } from '../../reminder.js';
 import { todayStr } from '../../logic.js';
 
@@ -20,7 +20,7 @@ const json = (obj, status = 200) =>
 
 export async function onRequestGet({ env, request }) {
   try {
-    const auth = await requireAuth(request, env);
+    const auth = await requireAdmin(request, env);
     if (auth.response) return auth.response;
     const blocked = await ensureReminderSchema(env);
     if (blocked) return blocked;

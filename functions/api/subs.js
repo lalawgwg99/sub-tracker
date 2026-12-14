@@ -308,6 +308,9 @@ export async function recordPrice(env, subId, amount, source, userId) {
 // 把 legacy 資料一次認領到該 user 名下。之後該 user 有了資料就不會再觸發。
 export async function claimLegacyData(env, userId) {
   if (!userId || userId === 'legacy') return { claimed: false };
+  // 開放註冊後，舊資料只准管理員本人認領，避免陌生人先登入把舊資料拿走
+  const admin = String(env.ADMIN_EMAIL || '').toLowerCase();
+  if (!admin || userId.toLowerCase() !== admin) return { claimed: false };
   const mine = await env.DB.prepare(
     'SELECT COUNT(*) AS n FROM subs WHERE user_id = ?'
   ).bind(userId).first();
