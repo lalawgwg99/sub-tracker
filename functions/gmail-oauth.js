@@ -67,6 +67,19 @@ export async function getAccessToken(env, request, account) {
   return { accessToken: j.access_token, newRefreshToken: j.refresh_token || null, refreshToken: refreshToken };
 }
 
+/* 撤銷 Google 授權（中斷連接時呼叫，QA P1-9）。
+ * 用 refresh token 撤銷會一併失效 access token；失敗丟錯由呼叫端記錄，
+ * 不擋中斷流程（本地 token 照刪）。 */
+export async function revokeToken(refreshToken) {
+  const resp = await fetch('https://oauth2.googleapis.com/revoke', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ token: refreshToken }).toString()
+  });
+  if (!resp.ok) throw new Error('revoke_failed: ' + resp.status);
+  return true;
+}
+
 function gmailHeaders(accessToken) {
   return { 'Authorization': 'Bearer ' + accessToken, 'Accept': 'application/json' };
 }
@@ -119,21 +132,25 @@ function stripHtml(html) {
     .replace(/\n{3,}/g, '\n\n');
 }
 
+function collectBodyParts(part, out) {
+  if (!part) return;
+  if (part.body && part.body.data) {
+    if (part.mimeType === 'text/plain') out.plain.push(b64urlDecode(part.body.data));
+    else if (part.mimeType === 'text/html') out.html.push(stripHtml(b64urlDecode(part.body.data)));
+  }
+  if (part.parts) part.parts.forEach(function (p) { collectBodyParts(p, out); });
+}
+
 function findBodyText(part) {
-  if (!part) return '';
-  if (part.mimeType === 'text/plain' && part.body && part.body.data) {
-    return b64urlDecode(part.body.data);
-  }
-  if (part.parts) {
-    for (const p of part.parts) {
-      const t = findBodyText(p);
-      if (t) return t;
-    }
-  }
-  if (part.mimeType === 'text/html' && part.body && part.body.data) {
-    return stripHtml(b64urlDecode(part.body.data));
-  }
-  return '';
+  const out = { plain: [], html: [] };
+  collectBodyParts(part, out);
+  const longest = function (arr) {
+    return arr.reduce(function (a, b) { return b.length > a.length ? b : a; }, '');
+  };
+  const plain = longest(out.plain);
+  const html = longest(out.html);
+  // text/plain 常是「請用瀏覽器查看」stub，太短就改用 HTML 版（QA P2-7）
+  return plain.length >= 200 ? plain : (html.length > plain.length ? html : plain);
 }
 
 function headerOf(headers, name) {
@@ -144,7 +161,8 @@ function headerOf(headers, name) {
 function toDateStr(dateHeader) {
   const t = Date.parse(dateHeader || '');
   if (isNaN(t)) return null;
-  const d = new Date(t);
+  // 以台北時間（UTC+8）計日，避免台灣凌晨的信被 UTC 換算差一天
+  const d = new Date(t + 8 * 60 * 60 * 1000);
   return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
 }
 

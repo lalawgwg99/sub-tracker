@@ -118,13 +118,15 @@ const NEW_COLUMNS = [
 
 // 自癒建表：DB 未綁定時回 JSON 500（錯誤碼 db_not_bound），不拋例外。
 // 回傳 null 表示可用；回傳 Response 表示已產生錯誤回應，呼叫端直接 return。
+const schemaDone = new WeakSet();
 export async function ensureSchema(env) {
   if (!env || !env.DB) {
     return new Response(
       JSON.stringify({ ok: false, error: 'db_not_bound', message: 'D1 資料庫未綁定（DB）' }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
+      { status: 500, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }
     );
   }
+  if (schemaDone.has(env.DB)) return null;
   // 2026-12-10 實測：exec(SCHEMA) 報 D1_EXEC_ERROR incomplete input；
   // 同一 SQL 改走 prepare().run() 可正常建表，故改用後者。
   await env.DB.prepare(SCHEMA).run();
@@ -142,6 +144,7 @@ export async function ensureSchema(env) {
   for (const sql of EXTRA_TABLES) {
     await env.DB.prepare(sql).run();
   }
+  schemaDone.add(env.DB);
   return null;
 }
 
@@ -171,7 +174,20 @@ function intOrNull(v, min, max) {
 function realOrNull(v) {
   if (v === null || v === undefined || v === '') return null;
   const n = Number(v);
-  return isNaN(n) ? null : n;
+  return Number.isFinite(n) ? n : null;
+}
+
+// 金額欄位：有填就必須是有限、非負、不超過上限的數字，否則回 {error}
+// （負數/1e999/亂字串不再默默夾成 0 或存進去）
+const AMOUNT_MAX = 100000000;      // 單筆月繳上限 1 億
+const TOTAL_AMOUNT_MAX = 1000000000; // 分期總額上限 10 億
+function moneyField(v, max) {
+  if (v === null || v === undefined || v === '') return { value: null };
+  const n = Number(v);
+  if (!Number.isFinite(n)) return { error: '金額必須是數字' };
+  if (n < 0) return { error: '金額不可為負數' };
+  if (n > max) return { error: '金額超過上限' };
+  return { value: n };
 }
 
 function bool01(v) {
@@ -179,7 +195,12 @@ function bool01(v) {
 }
 
 function cleanDate(v) {
-  return (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) ? v : null;
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
+  // 真實日期檢查：2026-02-30 這種不存在的日期擋下
+  const y = +v.slice(0, 4), m = +v.slice(5, 7), d = +v.slice(8, 10);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
+  return v;
 }
 
 function cleanRemindDays(v, type) {
@@ -198,7 +219,9 @@ function cleanSub(input) {
     return { error: 'name 必填' };
   }
   out.name = input.name.trim().slice(0, 100);
-  out.amount = Math.max(0, Number(input.amount) || 0);
+  const amt = moneyField(input.amount, AMOUNT_MAX);
+  if (amt.error) return { error: amt.error };
+  out.amount = amt.value === null ? 0 : amt.value; // 留空＝依帳單（0）
   out.currency = String(input.currency || 'TWD').toUpperCase() === 'USD' ? 'USD' : 'TWD';
   out.cycle = VALID_CYCLES.includes(input.cycle) ? input.cycle : 'monthly';
   out.cycle_days = out.cycle === 'custom' ? Math.max(1, parseInt(input.cycle_days, 10) || 30) : null;
@@ -211,8 +234,10 @@ function cleanSub(input) {
     ? input.user_id.trim().toLowerCase().slice(0, 128) : 'legacy';
 
   // 信用卡：first_billing 無意義，沒填就以當月繳款截止日補一個錨點（只供舊邏輯相容）
-  if (typeof input.first_billing === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.first_billing)) {
+  if (cleanDate(input.first_billing)) {
     out.first_billing = input.first_billing;
+  } else if (typeof input.first_billing === 'string' && input.first_billing) {
+    return { error: 'first_billing 須為真實日期 YYYY-MM-DD' };
   } else if (out.type === 'credit_card') {
     const now = new Date();
     const dd = intOrNull(input.due_day, 1, 31) || 1;
@@ -231,8 +256,16 @@ function cleanSub(input) {
   // 信用卡雙日期
   out.statement_day = intOrNull(input.statement_day, 1, 31);
   out.due_day = intOrNull(input.due_day, 1, 31);
-  out.min_payment = realOrNull(input.min_payment);
-  if (out.min_payment !== null) out.min_payment = Math.max(0, out.min_payment);
+  if (out.type === 'credit_card') {
+    const dd = Number(input.due_day);
+    if (!Number.isInteger(dd) || dd < 1 || dd > 31) {
+      return { error: '信用卡每月繳款截止日必填（1-31）' };
+    }
+    out.due_day = dd;
+  }
+  const minPay = moneyField(input.min_payment, AMOUNT_MAX);
+  if (minPay.error) return { error: '最低應繳' + minPay.error };
+  out.min_payment = minPay.value;
   out.auto_pay = bool01(input.auto_pay);
   // 卡號只存末四碼：就算使用者貼了完整卡號，也只留最後 4 碼
   out.card_last4 = String(input.card_last4 || '').replace(/\D/g, '').slice(-4);
@@ -240,7 +273,9 @@ function cleanSub(input) {
   out.remind_days = cleanRemindDays(input.remind_days, out.type);
   out.source = String(input.source || '').slice(0, 30);
   out.source_ref = String(input.source_ref || '').slice(0, 128);
-  out.last_seen_amount = realOrNull(input.last_seen_amount);
+  const lastSeen = moneyField(input.last_seen_amount, AMOUNT_MAX);
+  if (lastSeen.error) return { error: lastSeen.error };
+  out.last_seen_amount = lastSeen.value;
   out.price_changed_at = cleanDate(input.price_changed_at);
   out.is_paid = bool01(input.is_paid);
   out.paid_at = cleanDate(input.paid_at);
@@ -248,15 +283,26 @@ function cleanSub(input) {
   out.confirmed = bool01(input.confirmed === undefined ? 1 : input.confirmed);
 
   // 分期（§13）
-  out.total_amount = realOrNull(input.total_amount);
+  const totAmt = moneyField(input.total_amount, TOTAL_AMOUNT_MAX);
+  if (totAmt.error) return { error: '分期總額' + totAmt.error };
+  out.total_amount = totAmt.value;
   out.total_installments = intOrNull(input.total_installments, 1, 360);
-  out.paid_installments = Math.max(0, parseInt(input.paid_installments, 10) || 0);
+  out.paid_installments = Math.max(0, Math.min(360, parseInt(input.paid_installments, 10) || 0));
   if (out.total_installments !== null) {
     out.paid_installments = Math.min(out.paid_installments, out.total_installments);
   }
-  out.installment_amount = realOrNull(input.installment_amount);
+  const instAmt = moneyField(input.installment_amount, AMOUNT_MAX);
+  if (instAmt.error) return { error: '每期金額' + instAmt.error };
+  out.installment_amount = instAmt.value;
   out.first_installment_date = cleanDate(input.first_installment_date);
-  out.interest_rate = realOrNull(input.interest_rate); // 可空；0% 寫 0%，不假設
+  // 利率可空；有填必須有限且 0-100（負利率/1e999 擋下），不假設
+  if (input.interest_rate === null || input.interest_rate === undefined || input.interest_rate === '') {
+    out.interest_rate = null;
+  } else {
+    const ir = Number(input.interest_rate);
+    if (!Number.isFinite(ir) || ir < 0 || ir > 100) return { error: '利率須為 0-100 的數字' };
+    out.interest_rate = ir;
+  }
   out.interest_included = VALID_INTEREST_INCLUDED.includes(input.interest_included)
     ? input.interest_included : '';
   out.settled = bool01(input.settled);
@@ -309,7 +355,7 @@ export async function recordPrice(env, subId, amount, source, userId) {
 export async function claimLegacyData(env, userId) {
   if (!userId || userId === 'legacy') return { claimed: false };
   // 開放註冊後，舊資料只准管理員本人認領，避免陌生人先登入把舊資料拿走
-  const admin = String(env.ADMIN_EMAIL || '').toLowerCase();
+  const admin = String(env.ADMIN_EMAIL || '').trim().toLowerCase();
   if (!admin || userId.toLowerCase() !== admin) return { claimed: false };
   const mine = await env.DB.prepare(
     'SELECT COUNT(*) AS n FROM subs WHERE user_id = ?'
@@ -353,9 +399,26 @@ export async function claimLegacyData(env, userId) {
   return out;
 }
 
+export const MAX_SUBS_PER_USER = 500;
+export const MAX_CREATE_PER_MINUTE = 120; // 容許一次 Gmail 匯入（上限 100 筆），擋連續灌爆
+
 export async function createSub(env, userId, input) {
   const c = cleanSub(Object.assign({}, input, { user_id: userId }));
-  if (c.error) return { error: c.error };
+  if (c.error) return { error: c.error, status: 400 };
+  // 開放註冊防濫用：每人項目上限＋建立頻率上限（燒 D1 額度防護）
+  const cnt = await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM subs WHERE user_id = ?'
+  ).bind(c.user_id).first();
+  if (cnt && cnt.n >= MAX_SUBS_PER_USER) {
+    return { error: '項目數已達上限（' + MAX_SUBS_PER_USER + ' 筆）', status: 429 };
+  }
+  const since = new Date(Date.now() - 60 * 1000).toISOString();
+  const recent = await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM subs WHERE user_id = ? AND created_at >= ?'
+  ).bind(c.user_id, since).first();
+  if (recent && recent.n >= MAX_CREATE_PER_MINUTE) {
+    return { error: '建立太頻繁，請稍後再試', status: 429 };
+  }
   const now = new Date().toISOString();
   const cols = FIELDS.concat(['created_at', 'updated_at']);
   const placeholders = cols.map(() => '?').join(', ');
@@ -409,15 +472,21 @@ export async function deleteSub(env, id, userId) {
 // 一鍵刪除全部資料（§4）：只刪該 user 自己的 subs、price_history、scan_candidates、Gmail token
 // gmail_oauth_state 是各人進行中的 OAuth state，不動別人的。
 export async function deleteAllData(env, userId) {
-  for (const sql of [
-    'DELETE FROM subs WHERE user_id = ?',
-    'DELETE FROM price_history WHERE user_id = ?',
-    'DELETE FROM scan_candidates WHERE user_id = ?',
-    'DELETE FROM gmail_accounts WHERE user_id = ?',
-    'DELETE FROM user_feed_tokens WHERE user_id = ?'
-  ]) {
-    try { await env.DB.prepare(sql).bind(userId).run(); } catch (e) { /* 表不存在時忽略 */ }
+  const tables = [
+    'subs', 'price_history', 'scan_candidates',
+    'gmail_accounts', 'user_feed_tokens', 'reminder_log'
+  ];
+  const failed = [];
+  for (const t of tables) {
+    try {
+      await env.DB.prepare('DELETE FROM ' + t + ' WHERE user_id = ?').bind(userId).run();
+    } catch (e) {
+      // 只忽略「表不存在」（例如 reminder_log 還沒建）；其他錯誤如實回報，
+      // 不准假裝刪除成功（Gmail token 刪不掉還回 ok 是 P0）。
+      if (!/no such table/i.test(String((e && e.message) || e))) failed.push(t);
+    }
   }
+  if (failed.length) return { ok: false, error: 'delete_failed', failed: failed };
   return { ok: true };
 }
 
@@ -426,7 +495,7 @@ import { requireAuth } from '../auth.js';
 const json = (obj, status = 200) =>
   new Response(JSON.stringify(obj), {
     status,
-    headers: { 'Content-Type': 'application/json' }
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
   });
 
 export async function onRequestGet({ env, request }) {
@@ -452,7 +521,7 @@ export async function onRequestPost({ env, request }) {
     let body = {};
     try { body = await request.json(); } catch (e) { return json({ ok: false, error: 'bad_json' }, 400); }
     const r = await createSub(env, auth.user.email, body);
-    if (r.error) return json({ ok: false, error: r.error }, 400);
+    if (r.error) return json({ ok: false, error: r.error }, r.status || 400);
     return json({ ok: true, sub: r.row }, 201);
   } catch (e) {
     return json({ ok: false, error: 'server_error', message: String((e && e.message) || e) }, 500);

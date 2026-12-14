@@ -1,5 +1,5 @@
 /* GET /api/gmail/callback — OAuth 回調：驗 state、換 token、加密存 refresh token。
- * 成功後導回首頁 #scan（前端掃描頁）；失敗回 JSON 錯誤，不跳轉。 */
+ * 成功後導回 App 的 #scan（前端掃描區）；失敗回 JSON 錯誤，不跳轉。 */
 import { ensureGmailSchema, consumeState, saveAccount } from '../../gmail-store.js';
 import { oauthConfigured, exchangeCode, gmailGetProfile } from '../../gmail-oauth.js';
 import { encryptToken } from '../../gmail-crypto.js';
@@ -28,7 +28,7 @@ export async function onRequestGet({ env, request }) {
 
     const blocked = await ensureGmailSchema(env);
     if (blocked) return blocked;
-    const okState = await consumeState(env, state);
+    const okState = await consumeState(env, state, auth.user.email);
     if (!okState) return json({ ok: false, error: 'bad_state', message: 'state 驗證失敗或已逾時，請重新連接' }, 400);
 
     const tokens = await exchangeCode(env, request, code);
@@ -38,7 +38,7 @@ export async function onRequestGet({ env, request }) {
     const profile = await gmailGetProfile(tokens.access_token);
     const enc = await encryptToken(env.GMAIL_TOKEN_KEY, tokens.refresh_token);
     await saveAccount(env, auth.user.email, profile.emailAddress || '', enc);
-    return Response.redirect(url.origin + '/#scan', 302);
+    return Response.redirect(url.origin + '/app/#scan', 302);
   } catch (e) {
     return json({ ok: false, error: 'server_error', message: String((e && e.message) || e) }, 500);
   }

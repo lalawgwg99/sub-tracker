@@ -108,6 +108,19 @@ details.row-detail summary {
 }
 details.row-detail summary::-webkit-details-marker { display: none; }
 details.row-detail .detail-body { padding: 0 0 16px; font-size: 14px; }
+/* 清單列 r-* 字級層次（手機版補定義，與首頁 .row 同規格） */
+details.row-detail .r-left { min-width: 0; }
+details.row-detail .r-name { font-size: 16px; font-weight: 700; line-height: 1.4; }
+details.row-detail .r-meta { font-size: 12px; color: var(--muted); margin-top: 2px; line-height: 1.5; word-break: keep-all; }
+details.row-detail .r-right { margin-left: auto; text-align: right; flex: none; }
+details.row-detail .r-amount { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+details.row-detail .r-when { font-size: 12px; color: var(--muted); margin-top: 2px; white-space: nowrap; }
+details.row-detail .r-when.red, details.row-detail .r-amount.red { color: var(--red); }
+.nowrap { white-space: nowrap; }
+/* 去官網查連結觸控高度 ≥44px */
+.detail-body a.official-link { display: inline-flex; align-items: center; min-height: 44px; padding: 6px 0; }
+footer.site a { display: inline-flex; align-items: center; min-height: 44px; }
+.cal-grid .day .dot-more { font-size: 10px; color: var(--muted); line-height: 1.4; }
 .detail-body .d-line { margin: 6px 0; }
 .detail-body .d-label { font-size: 12px; color: var(--muted); }
 .detail-body a { color: var(--ink); text-underline-offset: 3px; }

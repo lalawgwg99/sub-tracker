@@ -26,7 +26,7 @@ export async function onRequestGet({ env, request }) {
     if (blocked) return blocked;
     await cleanupStates(env);
     const state = randomState();
-    await saveState(env, state);
+    await saveState(env, state, auth.user.email);
     return Response.redirect(authUrl(env, request, state), 302);
   } catch (e) {
     return json({ ok: false, error: 'server_error', message: String((e && e.message) || e) }, 500);

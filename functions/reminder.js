@@ -10,7 +10,7 @@
  *     ?cursor= 可手動指定起點（重跑、除錯用）。
  *   - 額度守門：每天寄信計數寫 reminder_log；達到 90 封就停寄
  *     （上限 100 封，留 10 封緩衝）。沒寄的記 status='deferred'，
- *     隔天繼續，不要靜默丟掉。
+ *     同日補觸發會重試，不要靜默丟掉。
  */
 import { ensureSchema } from './api/subs.js';
 
@@ -39,13 +39,25 @@ const REMINDER_SCHEMA = [
   `CREATE INDEX IF NOT EXISTS idx_reminder_log_date ON reminder_log(sent_at)`
 ];
 
+// schema 初始化快取：同一個 DB 物件在同一個 isolate 內只跑一次 DDL，
+// 避免每個請求（甚至匿名請求）都放大 D1 語句。DB 物件不同就重跑，正確優先。
+const reminderSchemaDone = new WeakSet();
 export async function ensureReminderSchema(env) {
   const blocked = await ensureSchema(env);
   if (blocked) return blocked;
+  if (reminderSchemaDone.has(env.DB)) return null;
   for (const sql of REMINDER_SCHEMA) {
     await env.DB.prepare(sql).run();
   }
+  reminderSchemaDone.add(env.DB);
   return null;
+}
+
+// 台北今天（Asia/Taipei，UTC+8 無日光節約）：提醒的「今天」一律以台北為準，
+// 不要用 runtime 本地時區（Workers 是 UTC，台北清晨會差一天）。
+export function taipeiTodayStr(now) {
+  const t = (now instanceof Date ? now.getTime() : Date.now()) + 8 * 60 * 60 * 1000;
+  return new Date(t).toISOString().slice(0, 10);
 }
 
 // 純函數：從已排序的 user 清單取 cursor 之後的下一批（最多 limit 個）
@@ -56,7 +68,14 @@ export function selectBatchUsers(userIds, cursor, limit) {
   let start = 0;
   if (cursor) {
     const idx = sorted.indexOf(cursor);
-    start = idx === -1 ? 0 : idx + 1;
+    if (idx !== -1) {
+      start = idx + 1;
+    } else {
+      // 游標那位使用者消失了（刪光訂閱/刪帳號）：從第一個比游標大的 user
+      // 繼續，絕不歸零——歸零會讓同日已寄的人全部重寄。
+      const next = sorted.findIndex(function (u) { return u > cursor; });
+      start = next === -1 ? sorted.length : next;
+    }
   }
   const batch = sorted.slice(start, start + limit);
   const nextCursor = batch.length ? batch[batch.length - 1] : (cursor || '');
@@ -90,9 +109,27 @@ export async function saveRun(env, run) {
 
 export async function getSentToday(env, today) {
   const row = await env.DB.prepare(
-    "SELECT COALESCE(SUM(count), 0) AS n FROM reminder_log WHERE substr(sent_at, 1, 10) = ? AND status = 'sent'"
+    "SELECT COALESCE(SUM(count), 0) AS n FROM reminder_log WHERE run_id = ? AND status = 'sent'"
   ).bind(today).first();
   return (row && row.n) || 0;
+}
+
+// 今天已寄過的人（去重以 log 為準：游標遺失/手動指定 cursor 也不重寄）
+export async function getSentUserIds(env, runId) {
+  const r = await env.DB.prepare(
+    "SELECT DISTINCT user_id FROM reminder_log WHERE run_id = ? AND status = 'sent'"
+  ).bind(runId).all();
+  return new Set((r.results || []).map(function (x) { return x.user_id; }));
+}
+
+// 今天記了 deferred 但還沒寄成功的人（同日補觸發要重試這些）
+export async function getDeferredUserIds(env, runId) {
+  const r = await env.DB.prepare(
+    "SELECT DISTINCT user_id FROM reminder_log WHERE run_id = ? AND status = 'deferred'"
+  ).bind(runId).all();
+  const sent = await getSentUserIds(env, runId);
+  return (r.results || []).map(function (x) { return x.user_id; })
+    .filter(function (u) { return !sent.has(u); });
 }
 
 export async function logReminder(env, runId, userId, count, status) {
@@ -104,7 +141,7 @@ export async function logReminder(env, runId, userId, count, status) {
 
 export async function getDeferredToday(env, today) {
   const row = await env.DB.prepare(
-    "SELECT COUNT(*) AS n FROM reminder_log WHERE substr(sent_at, 1, 10) = ? AND status = 'deferred'"
+    "SELECT COUNT(*) AS n FROM reminder_log WHERE run_id = ? AND status = 'deferred'"
   ).bind(today).first();
   return (row && row.n) || 0;
 }

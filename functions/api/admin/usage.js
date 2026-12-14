@@ -9,13 +9,12 @@
  * 數字到 90 封就該注意：提醒會停寄，隔天繼續。
  */
 import { requireAdmin } from '../../auth.js';
-import { ensureReminderSchema, getSentToday, getDeferredToday, getRun, todayRunId } from '../../reminder.js';
-import { todayStr } from '../../logic.js';
+import { ensureReminderSchema, getSentToday, getDeferredToday, getRun, todayRunId, taipeiTodayStr } from '../../reminder.js';
 
 const json = (obj, status = 200) =>
   new Response(JSON.stringify(obj), {
     status,
-    headers: { 'Content-Type': 'application/json' }
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
   });
 
 export async function onRequestGet({ env, request }) {
@@ -24,7 +23,7 @@ export async function onRequestGet({ env, request }) {
     if (auth.response) return auth.response;
     const blocked = await ensureReminderSchema(env);
     if (blocked) return blocked;
-    const today = todayStr();
+    const today = taipeiTodayStr();
     const users = await env.DB.prepare(
       'SELECT COUNT(DISTINCT user_id) AS n FROM subs'
     ).first();

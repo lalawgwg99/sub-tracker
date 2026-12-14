@@ -39,6 +39,7 @@ export async function onRequestPost({ env, request }) {
 
       const r = await createSub(env, auth.user.email, {
         name: it.name,
+        type: it.type || 'subscription',
         amount: it.amount,
         currency: it.currency,
         cycle: it.cycle,

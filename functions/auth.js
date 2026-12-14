@@ -42,7 +42,7 @@ export function parseJwt(token) {
 // 模組層 JWKS 快取（Workers 實例內 1 小時有效，減少對外請求）
 let jwksCache = { at: 0, keys: null };
 
-async function fetchJwks(env) {
+async function fetchJwks(env, force) {
   if (env && env.ACCESS_JWKS_JSON) {
     const j = JSON.parse(env.ACCESS_JWKS_JSON);
     return j.keys || [];
@@ -50,7 +50,7 @@ async function fetchJwks(env) {
   const team = env && env.CF_ACCESS_TEAM_DOMAIN;
   if (!team) return null; // 沒設團隊網域就無法驗簽
   const now = Date.now();
-  if (jwksCache.keys && now - jwksCache.at < 60 * 60 * 1000) return jwksCache.keys;
+  if (!force && jwksCache.keys && now - jwksCache.at < 60 * 60 * 1000) return jwksCache.keys;
   const url = 'https://' + team + '/cdn-cgi/access/certs';
   const resp = await fetch(url);
   if (!resp.ok) throw new Error('jwks_fetch_failed');
@@ -70,7 +70,7 @@ export async function verifyJwtWithKeys(token, keys, opts) {
   const p = parsed.payload;
   if (!p.exp || nowSec >= p.exp) return { error: 'token_expired' };
   if (p.nbf && nowSec < p.nbf) return { error: 'token_not_yet_valid' };
-  if (opts.team && p.iss && String(p.iss).indexOf(opts.team) === -1) return { error: 'bad_issuer' };
+  if (opts.team && p.iss !== 'https://' + opts.team) return { error: 'bad_issuer' };
   if (opts.aud) {
     const aud = Array.isArray(p.aud) ? p.aud : [p.aud];
     if (aud.indexOf(opts.aud) === -1) return { error: 'bad_audience' };
@@ -104,16 +104,54 @@ export async function verifyAccessJwt(request, env) {
     return { error: 'jwks_fetch_failed', status: 503 };
   }
   if (!keys) return { error: 'access_not_configured', status: 503 };
-  const r = await verifyJwtWithKeys(token, keys, {
+  const opts = {
     team: env && env.CF_ACCESS_TEAM_DOMAIN,
     aud: env && env.CF_ACCESS_AUD
-  });
+  };
+  let r = await verifyJwtWithKeys(token, keys, opts);
+  if (r.error === 'unknown_kid' && !(env && env.ACCESS_JWKS_JSON)) {
+    // Access 輪換簽章金鑰時，快取裡還是舊鑰匙：強制重抓 JWKS 再驗一次，
+    // 不要讓全站登入壞到快取過期（最長 1 小時）。
+    try {
+      const fresh = await fetchJwks(env, true);
+      if (fresh) r = await verifyJwtWithKeys(token, fresh, opts);
+    } catch (e) { /* 重抓失敗就維持 unknown_kid */ }
+  }
   if (r.error) return { error: r.error, status: 401 };
   return { email: r.email };
 }
 
+// CSRF 防護：狀態變更方法（POST/PUT/PATCH/DELETE）必須帶同源 Origin。
+// Access cookie SameSite 預設 None，跨站請求也會帶 cookie；沒有 Origin
+// 或 Origin 不同源一律擋。cron service token 走 isCronCall（GET），不受影響。
+export function checkSameOrigin(request) {
+  const method = String(request.method || 'GET').toUpperCase();
+  if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return null;
+  const origin = request.headers.get('Origin');
+  let ok = false;
+  if (origin) {
+    try { ok = new URL(origin).origin === new URL(request.url).origin; } catch (e) { ok = false; }
+  }
+  if (ok) return null;
+  return new Response(JSON.stringify({
+    ok: false, error: 'csrf_origin_mismatch',
+    message: '跨站請求被擋下（Origin 檢查失敗）'
+  }), { status: 403, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+}
+
+// 密鑰比對（避免 === 的逐字元提早結束；長度不同直接 false）
+function secretEquals(a, b) {
+  a = String(a || ''); b = String(b || '');
+  if (!a || !b || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
 // 共用守門員：成功回 {user:{email}}；失敗回 {response}（呼叫端直接 return）
 export async function requireAuth(request, env) {
+  const csrf = checkSameOrigin(request);
+  if (csrf) return { response: csrf };
   const r = await verifyAccessJwt(request, env);
   if (r.error) {
     const status = r.status || 401;
@@ -124,46 +162,41 @@ export async function requireAuth(request, env) {
         : '登入驗證失敗：' + r.error;
     return {
       response: new Response(JSON.stringify({ ok: false, error: r.error, message: msg }), {
-        status: status, headers: { 'Content-Type': 'application/json' }
+        status: status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
       })
     };
   }
   return { user: { email: r.email } };
 }
 
-// Cron 系統呼叫認證：Authorization: Bearer <DUE_CRON_SECRET> 或 ?key=<secret>
+// Cron 系統呼叫認證：只收 Authorization: Bearer <DUE_CRON_SECRET> header。
+// 密鑰不走 URL query（會進 log 與瀏覽歷史）。
 // 沒有設 DUE_CRON_SECRET 時一律不認（fail closed）
 export function isCronCall(request, env) {
   if (!env || !env.DUE_CRON_SECRET) return false;
   const auth = request.headers.get('Authorization') || '';
-  if (auth === 'Bearer ' + env.DUE_CRON_SECRET) return true;
-  try {
-    const url = new URL(request.url);
-    if (url.searchParams.get('key') === env.DUE_CRON_SECRET) return true;
-  } catch (e) { /* ignore */ }
-  return false;
+  return secretEquals(auth, 'Bearer ' + env.DUE_CRON_SECRET);
 }
 
 // 備份端點管理員認證：Access JWT 的 email 是 ADMIN_EMAIL，或 Bearer BACKUP_TOKEN
 export async function requireAdmin(request, env) {
+  const csrf = checkSameOrigin(request);
+  if (csrf) return { response: csrf };
   const auth = await verifyAccessJwt(request, env);
   if (!auth.error && env && env.ADMIN_EMAIL &&
       auth.email === String(env.ADMIN_EMAIL).trim().toLowerCase()) {
     return { user: { email: auth.email } };
   }
   if (env && env.BACKUP_TOKEN) {
+    // 只收 Authorization header，密鑰不走 URL query
     const h = request.headers.get('Authorization') || '';
-    if (h === 'Bearer ' + env.BACKUP_TOKEN) return { user: { email: 'backup-token' } };
-    try {
-      const url = new URL(request.url);
-      if (url.searchParams.get('token') === env.BACKUP_TOKEN) return { user: { email: 'backup-token' } };
-    } catch (e) { /* ignore */ }
+    if (secretEquals(h, 'Bearer ' + env.BACKUP_TOKEN)) return { user: { email: 'backup-token' } };
   }
   return {
     response: new Response(JSON.stringify({
       ok: false, error: 'admin_required',
       message: '只有管理員能叫這個端點（Access 登入的管理員 email，或 BACKUP_TOKEN）'
-    }), { status: 403, headers: { 'Content-Type': 'application/json' } })
+    }), { status: 403, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } })
   };
 }
 

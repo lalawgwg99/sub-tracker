@@ -6,7 +6,8 @@
  *   2. ?token=<個人行事曆權杖>（webcal:// 訂閱時；權杖只存雜湊，見 /api/account/feed-token）
  * 沒有 D1 綁定時回 500 JSON（錯誤碼 db_not_bound），不拋例外。
  */
-import { buildICS, todayStr } from '../logic.js';
+import { buildICS } from '../logic.js';
+import { taipeiTodayStr } from '../reminder.js';
 import { ensureSchema, listSubs } from './subs.js';
 import { verifyAccessJwt, sha256Hex } from '../auth.js';
 
@@ -28,6 +29,16 @@ export async function resolveFeedUser(request, env) {
 }
 
 export async function onRequestGet({ env, request }) {
+  // 匿名且沒帶任何憑證：直接 401，不跑 schema DDL（防未授權額度放大）
+  const hasJwt = Boolean(request.headers.get('Cf-Access-Jwt-Assertion'));
+  let hasToken = false;
+  try { hasToken = Boolean(new URL(request.url).searchParams.get('token')); } catch (e) { /* ignore */ }
+  if (!hasJwt && !hasToken) {
+    return new Response(JSON.stringify({
+      ok: false, error: 'login_required',
+      message: '請先登入（Cloudflare Access），或用個人行事曆權杖訂閱（?token=<redacted>'
+    }), { status: 401, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+  }
   const err = await ensureSchema(env);
   if (err) return err;
   const userId = await resolveFeedUser(request, env);
@@ -35,10 +46,10 @@ export async function onRequestGet({ env, request }) {
     return new Response(JSON.stringify({
       ok: false, error: 'login_required',
       message: '請先登入（Cloudflare Access），或用個人行事曆權杖訂閱（?token=…）'
-    }), { status: 401, headers: { 'Content-Type': 'application/json' } });
+    }), { status: 401, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
   }
   const subs = await listSubs(env, userId);
-  const ics = buildICS(subs, todayStr());
+  const ics = buildICS(subs, taipeiTodayStr());
   return new Response(ics, {
     headers: {
       'Content-Type': 'text/calendar; charset=utf-8',

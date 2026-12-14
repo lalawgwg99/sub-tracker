@@ -95,7 +95,7 @@
   }
 
   function statusLabel(s) {
-    return { trial: '試用中', active: '使用中', paused: '已暫停', cancelled: '已取消' }[s] || s;
+    return { trial: '試用中', active: '使用中', paused: '已暫停', cancelled: '已取消' }[s] || '未知狀態';
   }
 
   function sourceTag(sub) {
@@ -153,7 +153,11 @@
     document.querySelectorAll('nav.tabbar button').forEach(function (b) {
       b.classList.toggle('on', b.dataset.view === id);
     });
-    if (id === 'view-form' && !state.editingId) resetForm();
+    if (id === 'view-form') {
+      // 從清單點「編輯」進來才保留編輯模式；自己按「新增」分頁一律是新增
+      if (state.justOpenedEdit) state.justOpenedEdit = false;
+      else resetForm();
+    }
     window.scrollTo(0, 0);
   }
 
@@ -168,45 +172,6 @@
       start: y + '-' + p(m) + '-01',
       end: y + '-' + p(m) + '-' + new Date(y, m, 0).getDate()
     };
-  }
-
-  // 某筆在指定月份的繳費發生（日期＋金額，轉 TWD 前為原幣金額）
-  function occurrencesInMonth(sub, y, m) {
-    var r = monthRange(y, m), out = [];
-    if (L.isInstallment(sub)) {
-      var s = L.installmentSummary(sub);
-      for (var k = s.paidInstallments; k < s.totalInstallments; k++) {
-        var idate = L.addMonthsAnchored(sub.first_installment_date, k);
-        if (idate > r.end) break;
-        if (idate >= r.start) {
-          out.push({ date: idate, amount: k === s.totalInstallments - 1 ? s.lastAmount : s.each });
-        }
-      }
-      return out;
-    }
-    if (sub.type === 'credit_card' && sub.due_day) {
-      var d = L.creditCardDueOnOrAfter(sub.due_day, r.start);
-      if (d <= r.end) out.push({ date: d, amount: L.dueAmount(sub) });
-      return out;
-    }
-    var n = 0, guard = 0;
-    while (guard < 2000) {
-      var d2 = L.billingAt(sub, n);
-      if (d2 > r.end) break;
-      if (d2 >= r.start) out.push({ date: d2, amount: Number(sub.amount || 0) });
-      n++; guard++;
-    }
-    return out;
-  }
-
-  function sumOccurrences(subs, y, m, upTo) {
-    var total = 0;
-    subs.forEach(function (s) {
-      occurrencesInMonth(s, y, m).forEach(function (o) {
-        if (!upTo || o.date <= upTo) total += L.toTWD(o.amount, s.currency);
-      });
-    });
-    return total;
   }
 
   /* ---- 首頁 ---- */
@@ -230,13 +195,13 @@
   function dueRowHtml(x) {
     var s = x.sub;
     var w = whenText(x.daysLeft);
-    var amtStr = amtText(s);
+    var amtStr = (x.amount != null && x.amount > 0) ? twd(L.toTWD(x.amount, s.currency)) : amtText(s);
     var meta = x.date + '・' + typeLabel(s.type);
     if (L.isInstallment(s)) meta += '・' + esc(L.installmentText(s));
     else if (s.type === 'credit_card' && s.min_payment) meta += '・最低應繳 ' + twd(s.min_payment) + '，只繳最低會生利息';
     var action = '';
     if (s.payment_mode === 'manual') {
-      action = L.isPaidThisPeriod(s, L.todayStr())
+      action = (x.paid != null ? x.paid : L.isPaidThisPeriod(s, L.todayStr()))
         ? '<div class="r-action" style="color:var(--ok)">已繳</div>'
         : '<div class="r-action"><button class="text-btn" data-act="pay" data-id="' + s.id + '">去繳費</button></div>';
     } else {
@@ -256,12 +221,22 @@
     var y = +t[0], m = +t[1];
     var live = state.subs.filter(L.isLive);
     var due = L.getDue(state.subs, today);
-    var monthTotal = sumOccurrences(live, y, m);
-    var monthPast = sumOccurrences(live, y, m, L.addDaysStr(today, -1));
-    // 待繳＝本月今天以後要繳的＋已逾期還沒繳的（手動未打勾），逾期不能被算成已扣
-    var overdueSum = 0;
-    due.overdue.forEach(function (x) { overdueSum += L.toTWD(L.dueAmount(x.sub), x.sub.currency); });
-    var monthDue = (monthTotal - monthPast) + overdueSum;
+    // 月摘要走 logic.js 唯一實作：已繳/預繳不算待繳、卡上項目不重複計、逾期逐期金額
+    var ms = L.monthSummary(state.subs, y, m, today);
+    var monthTotal = ms.total, monthPast = ms.past, overdueSum = ms.overdue, monthDue = ms.due;
+    if (!state.loggedIn || state.loadError) {
+      $('statTotal').textContent = '—';
+      $('statPaidLine').textContent = state.loadError ? '資料載入失敗' : '登入後顯示你的待繳總額';
+      $('statYearLine').textContent = '';
+      $('homeBanner').innerHTML = '';
+      var dl0 = $('dueList');
+      dl0.innerHTML = state.loadError
+        ? '<li class="empty">資料載入失敗，可能是網路或伺服器問題。<br>' +
+          '<button class="text-btn" id="retryLoad" style="margin-top:10px;font-size:15px">重新載入</button></li>'
+        : '<li class="empty">尚未登入，登入後才能看你的清單。</li>';
+      if (state.loadError) $('retryLoad').addEventListener('click', load);
+      return;
+    }
     $('statTotal').textContent = twd(monthDue);
     $('statPaidLine').innerHTML = '本月總額 <b>' + twd(monthTotal) + '</b> · 已到期 <b>' + twd(monthPast) + '</b>' +
       (overdueSum > 0 ? ' · <span class="red">逾期未繳 ' + twd(overdueSum) + '</span>' : '');
@@ -278,6 +253,10 @@
     due.overdue.forEach(function (x) { parts.push(esc(x.sub.name) + ' 逾期 ' + (-x.daysLeft) + ' 天'); });
     if (parts.length) {
       banner = '<span class="red">' + parts.join('；') + '</span>';
+    } else if (due.dueSoon.length) {
+      var nx = due.dueSoon[0];
+      banner = '7 天內有 ' + due.dueSoon.length + ' 筆要繳，最近一筆：' + esc(nx.sub.name) +
+        '（' + nx.date.slice(5).replace('-', '/') + '）';
     } else if (state.subs.length) {
       banner = '近期沒有即將扣款的項目';
     }
@@ -314,9 +293,19 @@
   }
 
   async function markPaid(id, paid) {
-    var body = paid
-      ? { is_paid: 1, paid_at: L.todayStr() }
-      : { is_paid: 0, paid_at: null };
+    var sub = state.subs.filter(function (x) { return x.id === id; })[0];
+    var body;
+    if (sub && L.isInstallment(sub) && sub.payment_mode === 'manual') {
+      // 手動分期打勾＝結轉一期：欄位遞增並清打勾，下一期到期再打勾才會繼續前進
+      var cur = Number(sub.paid_installments || 0);
+      body = paid
+        ? { paid_installments: cur + 1, is_paid: 0, paid_at: null }
+        : { paid_installments: Math.max(0, cur - 1), is_paid: 0, paid_at: null };
+    } else {
+      body = paid
+        ? { is_paid: 1, paid_at: L.todayStr() }
+        : { is_paid: 0, paid_at: null };
+    }
     try {
       var r = await fetch('api/subs/' + id, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -328,7 +317,15 @@
   }
 
   /* ---- 清單 ---- */
+  function overdueDate(s, today) {
+    // 手動繳、最近一期已過、未打勾＝逾期（與首頁 getDue 同口徑）
+    if (s.payment_mode !== 'manual' || s.status === 'paused' || s.status === 'cancelled') return null;
+    var ld = L.lastDueDate(s, today);
+    return (ld && ld < today && !L.isPaidThisPeriod(s, today)) ? ld : null;
+  }
   function nextDueSortKey(s, today) {
+    var od = overdueDate(s, today);
+    if (od) return od;
     var d = L.nextDueDate(s, today);
     return d || '9999-99-99';
   }
@@ -348,21 +345,21 @@
       var lines = [];
       var nd = L.nextDueDate(s, today);
       lines.push('<div class="d-line"><span class="d-label">類型／週期：</span>' + typeLabel(s.type) + '・' + cycleLabel(s.cycle) +
-        (s.cycle === 'custom' ? '(' + s.cycle_days + '天)' : '') + '・' + statusLabel(s.status) + '</div>');
+        (s.cycle === 'custom' ? '(' + esc(s.cycle_days) + '天)' : '') + '・' + statusLabel(s.status) + '</div>');
       lines.push('<div class="d-line"><span class="d-label">金額：</span>' + moneyOf(s) +
         (FLOATING_NAMES.indexOf(s.name) !== -1 ? '（上期金額，只當參考）' : '') + '</div>');
-      if (nd && s.status !== 'cancelled') lines.push('<div class="d-line"><span class="d-label">下次繳費：</span>' + nd + '</div>');
+      if (nd && s.status !== 'cancelled' && s.status !== 'paused') lines.push('<div class="d-line"><span class="d-label">下次繳費：</span>' + esc(nd) + '</div>');
       if (L.isInstallment(s)) {
         lines.push('<div class="d-line">' + esc(L.installmentText(s)) + '</div>');
         if (s.interest_rate !== null && s.interest_rate !== undefined && s.interest_rate !== '') {
-          lines.push('<div class="d-line"><span class="d-label">年利率：</span>' + s.interest_rate + '%（' +
+          lines.push('<div class="d-line"><span class="d-label">年利率：</span>' + esc(s.interest_rate) + '%（' +
             (s.interest_included === 'with_interest' ? '每期含本金＋利息' : s.interest_included === 'principal_only' ? '每期只有本金' : '未註明') + '）</div>');
         }
       }
       if (s.type === 'credit_card') {
         var cc = [];
-        if (s.statement_day) cc.push('結帳日 ' + s.statement_day + ' 日');
-        if (s.due_day) cc.push('繳款截止日 ' + s.due_day + ' 日');
+        if (s.statement_day) cc.push('結帳日 ' + esc(s.statement_day) + ' 日');
+        if (s.due_day) cc.push('繳款截止日 ' + esc(s.due_day) + ' 日');
         if (s.card_last4) cc.push('末四碼 ' + esc(s.card_last4));
         cc.push(s.payment_mode === 'manual' ? '手動繳費' : s.payment_mode === 'auto_min' ? '自動扣（最低）' : '自動扣（全額）');
         if (cc.length) lines.push('<div class="d-line">' + cc.join('・') + '</div>');
@@ -373,7 +370,7 @@
       if (s.note) lines.push('<div class="d-line"><span class="d-label">備註：</span>' + esc(s.note) + '</div>');
       var link = officialLink(s);
       if (link) {
-        lines.push('<div class="d-line"><a href="' + link.url + '" target="_blank" rel="noopener">去官網查</a> <span class="small">（' + esc(link.label) + '，開新分頁對金額、日期）</span></div>');
+        lines.push('<div class="d-line"><a class="official-link" href="' + link.url + '" target="_blank" rel="noopener">去官網查</a> <span class="small">（' + esc(link.label) + '，開新分頁對金額、日期）</span></div>');
       }
       var g = guideFor(s);
       if (g) {
@@ -387,8 +384,10 @@
       var cancelled = s.status === 'cancelled';
       var nd = cancelled ? null : L.nextDueDate(s, today);
       var d = nd ? L.daysUntil(nd, today) : 0;
+      var od = cancelled ? null : overdueDate(s, today);
       var w = cancelled ? { text: '已取消', red: false }
         : s.status === 'paused' ? { text: '已暫停', red: false }
+        : od ? { text: '逾期 ' + (-L.daysUntil(od, today)) + ' 天', red: true }
         : nd ? whenText(d) : { text: '', red: false };
       var amtStr = amtText(s);
       var isPaid = L.isPaidThisPeriod(s, today);
@@ -397,7 +396,7 @@
         sourceTag(s) + '</div>' +
         '<div class="r-meta">' + typeLabel(s.type) +
         (s.category ? '・' + esc(s.category) : '') + '・' + cycleLabel(s.cycle) +
-        '・' + (s.payment_mode === 'manual' ? '手動繳' : s.payment_mode === 'auto_min' ? '自動扣（最低）' : '自動扣') +
+        '・<span class="nowrap">' + (s.payment_mode === 'manual' ? '手動繳' : s.payment_mode === 'auto_min' ? '自動扣（最低）' : '自動扣') + '</span>' +
         (s.status === 'paused' ? '・已暫停' : '') +
         (L.isInstallment(s) ? '・' + esc(L.installmentText(s)) : '') + '</div></div>' +
         '<div class="r-right"><div class="r-amount' + (w.red ? ' red' : '') + '">' + amtStr + '</div>' +
@@ -417,9 +416,13 @@
         '</div></div></details>';
     }
 
-    $('subList').innerHTML = live.length
-      ? live.map(rowDetail).join('')
-      : '<div class="empty">還沒有任何項目<br>按下方「新增」開始記錄</div>';
+    $('subList').innerHTML = (!state.loggedIn || state.loadError)
+      ? '<div class="empty">' + (state.loadError ? '資料載入失敗，請回首頁重新載入' : '尚未登入，登入後才能看你的清單') + '</div>'
+      : live.length
+        ? live.map(rowDetail).join('')
+        : hist.length
+          ? '<div class="empty">目前沒有使用中的項目<br>按下方「新增」開始記錄</div>'
+          : '<div class="empty">還沒有任何項目<br>按下方「新增」開始記錄</div>';
 
     var hw = $('histWrap');
     if (hist.length) {
@@ -505,9 +508,11 @@
   function rebuildCategories(t, keep) {
     var sel = $('a_category');
     var cats = CATS_BY_TYPE[t] || ['其他'];
-    var keepVal = keep || sel.value;
+    // 只有編輯舊資料時才傳 keep 原樣保留；切類型/新增一律重置為該類型第一個，
+    // 不能把上一類型的分類帶進新類型（分類跟著類型走）
+    var keepVal = keep || '';
     if (keepVal && cats.indexOf(keepVal) === -1) cats = cats.concat([keepVal]);
-    if (cats.indexOf(keepVal) === -1) keepVal = cats[0];
+    if (!keepVal || cats.indexOf(keepVal) === -1) keepVal = cats[0];
     sel.innerHTML = cats.map(function (c) {
       return '<option value="' + esc(c) + '"' + (c === keepVal ? ' selected' : '') + '>' + esc(c) + '</option>';
     }).join('');
@@ -526,7 +531,7 @@
     $('a_pay_method_wrap').style.display = segValue('a_pay_seg') === 'auto' ? '' : 'none';
     var bill = t === 'bill';
     $('a_amount_label').textContent = bill ? '金額（可留空）' : '金額 *';
-    $('a_amount').placeholder = bill ? '金額浮動可留空' : '390';
+    $('a_amount').placeholder = bill ? '金額浮動可留空' : '例：300';
     $('a_name').placeholder = t === 'bill' ? '例：電費' : t === 'loan_insurance' ? '例：房貸' : '例：Netflix';
     updateAmountHint();
     updateCycleHint();
@@ -566,6 +571,7 @@
     $('tplA').style.display = (t === 'credit_card' || t === 'tax') ? 'none' : 'block';
     $('tplB').style.display = t === 'credit_card' ? 'block' : 'none';
     $('tplC').style.display = t === 'tax' ? 'block' : 'none';
+    if (t !== 'subscription') $('a_trial').checked = false;
     if (CATS_BY_TYPE[t]) {
       rebuildCategories(t, keepCategory);
       syncTemplateA();
@@ -595,12 +601,16 @@
   ['a_total_amount', 'a_total_installments'].forEach(function (id) {
     $(id).addEventListener('input', autoInstallmentAmount);
   });
+  $('a_installment_amount').addEventListener('input', function () {
+    // 手改過每期金額就保留（清掉則回到自動算）
+    state.instAmtManual = $('a_installment_amount').value !== '';
+    if (!state.instAmtManual) autoInstallmentAmount();
+  });
   function autoInstallmentAmount() {
+    if (state.instAmtManual) return;
     var total = +$('a_total_amount').value || 0;
     var n = parseInt($('a_total_installments').value, 10) || 0;
-    if (total > 0 && n > 0 && !$('a_installment_amount').value) {
-      $('a_installment_amount').value = Math.floor(total / n);
-    }
+    $('a_installment_amount').value = (total > 0 && n > 0) ? Math.floor(total / n) : '';
   }
 
   /* 模板 B 事件：結帳→繳款跨月預覽，讓人確認系統懂跨月 */
@@ -610,8 +620,11 @@
     var hint = $('b_cc_hint');
     if (sd >= 1 && sd <= 31 && dd >= 1 && dd <= 31) {
       var today = L.todayStr();
-      var stmt = L.creditCardDueOnOrAfter(sd, today);
-      var due = L.creditCardDueOnOrAfter(dd, L.addDaysStr(stmt, 1));
+      var due = L.creditCardDueOnOrAfter(dd, today);
+      var stmt = L.creditCardDueOnOrAfter(sd, L.addDaysStr(due, -45));
+      while (L.creditCardDueOnOrAfter(sd, L.addDaysStr(stmt, 1)) < due) {
+        stmt = L.creditCardDueOnOrAfter(sd, L.addDaysStr(stmt, 1));
+      }
       hint.textContent = '下次預計 ' + stmt.slice(5).replace('-', '/') + ' 結帳 → ' +
         due.slice(5).replace('-', '/') + ' 繳款截止，提醒落在截止日。';
     } else {
@@ -647,10 +660,8 @@
     var name = $('c_name').value.trim();
     if (!name || TAX_KINDS.indexOf(name) !== -1) $('c_name').value = kind === '其他' ? '' : kind;
     var due = nextTaxDue(kind);
-    if (due) {
-      $('c_date').value = due;
-      $('c_tax_year').value = +due.slice(0, 4);
-    }
+    // 切「其他」清掉上一稅目的法定截止日，避免殘留日期被存進去
+    $('c_date').value = due || '';
   }
   bindSeg('c_tax_seg', function (v) { setTaxKind(v, true); });
   bindSeg('c_pay_seg');
@@ -681,6 +692,7 @@
     $('a_trial').checked = false;
     $('a_interest_included').value = '';
     setSeg('a_pay_seg', 'auto');
+    state.instAmtManual = false;
     $('a_fold').open = false;
     /* B */
     ['b_name', 'b_statement_day', 'b_due_day', 'b_amount', 'b_min_payment', 'b_card_last4', 'b_note']
@@ -732,7 +744,6 @@
       $('c_date').value = s.first_billing || '';
       $('c_amount').value = s.amount || '';
       setSeg('c_pay_seg', s.payment_mode === 'auto' ? 'auto' : 'manual');
-      $('c_tax_year').value = s.first_billing ? +s.first_billing.slice(0, 4) : new Date().getFullYear();
       $('c_note').value = s.note || '';
       $('c_fold').open = !!s.note;
     } else {
@@ -753,13 +764,26 @@
         $('a_total_amount').value = s.total_amount || '';
         $('a_total_installments').value = s.total_installments || '';
         $('a_installment_amount').value = s.installment_amount || '';
+        state.instAmtManual = !!s.installment_amount &&
+          Number(s.installment_amount) !== Math.floor((Number(s.total_amount) || 0) / (Number(s.total_installments) || 1));
         $('a_first_installment_date').value = s.first_installment_date || '';
         $('a_interest_rate').value = (s.interest_rate === null || s.interest_rate === undefined) ? '' : s.interest_rate;
         $('a_interest_included').value = s.interest_included || '';
       }
       syncTemplateA();
     }
+    state.justOpenedEdit = true;
     switchView('view-form');
+  }
+
+  var AMOUNT_MAX = 1000000000; // 10 億：超過幾乎都是多打 0
+  function checkAmount(id, label) {
+    var raw = $(id).value;
+    if (raw === '') return true;
+    var v = parseFloat(raw);
+    if (isNaN(v) || v < 0) { alert(label + '不能是負數'); return false; }
+    if (v > AMOUNT_MAX) { alert(label + '太大了，請確認是不是多打了 0'); return false; }
+    return true;
   }
 
   $('formSave').addEventListener('click', async function () {
@@ -783,6 +807,8 @@
       body.note = $('b_note').value.trim();
       if (!body.name) { alert('請填銀行與卡名'); return; }
       if (!body.due_day || body.due_day < 1 || body.due_day > 31) { alert('請填每月幾日繳款截止'); return; }
+      if (body.statement_day !== null && (body.statement_day < 1 || body.statement_day > 31)) { alert('結帳日請填 1 到 31'); return; }
+      if (!checkAmount('b_amount', '本期應繳金額') || !checkAmount('b_min_payment', '最低應繳')) return;
     } else if (type === 'tax') {
       body.name = $('c_name').value.trim();
       body.category = segValue('c_tax_seg') || '其他';
@@ -793,6 +819,7 @@
       body.note = $('c_note').value.trim();
       if (!body.name) { alert('請填名稱'); return; }
       if (!/^\d{4}-\d{2}-\d{2}$/.test(body.first_billing)) { alert('請填繳納截止日'); return; }
+      if (!checkAmount('c_amount', '稅單金額')) return;
     } else {
       var inst = isInstallmentMode();
       body.name = $('a_name').value.trim();
@@ -811,7 +838,17 @@
         if (!body.total_amount || !body.total_installments || !body.first_installment_date) {
           alert('分期請填總金額、總期數、第一期日'); return;
         }
+        if (!checkAmount('a_total_amount', '分期總金額') ||
+            !checkAmount('a_installment_amount', '每期金額') ||
+            !checkAmount('a_interest_rate', '年利率')) return;
+        if (body.total_installments < 1 || body.total_installments > 360) {
+          alert('總期數請填 1 到 360'); return;
+        }
         body.amount = body.installment_amount || Math.floor(body.total_amount / body.total_installments);
+        // 尾期 = 總額 − 每期×(期數−1)，不能 ≤0（每期填太高會算出負數尾期）
+        if (body.total_amount - body.amount * (body.total_installments - 1) <= 0) {
+          alert('每期金額太高，最後一期會變成負數，請調低每期金額'); return;
+        }
         body.cycle = 'monthly';
         body.first_billing = body.first_installment_date;
         if (!editing) body.paid_installments = 0;
@@ -821,7 +858,11 @@
         body.cycle = $('a_cycle').value;
         body.cycle_days = parseInt($('a_cycle_days').value, 10) || 30;
         body.first_billing = $('a_date').value;
-        if (type !== 'bill' && !body.amount) { alert('請填金額'); return; }
+        if (!checkAmount('a_amount', '金額')) return;
+        if (type !== 'bill' && $('a_amount').value === '') { alert('請填金額'); return; }
+        if (body.cycle === 'custom' && (body.cycle_days < 1 || body.cycle_days > 3650)) {
+          alert('自訂天數請填 1 到 3650'); return;
+        }
         if (!/^\d{4}-\d{2}-\d{2}$/.test(body.first_billing)) {
           alert($('a_trial').checked ? '請填試用到期日' : '請填下次扣款日'); return;
         }
@@ -875,10 +916,13 @@
 
     var byDay = {};
     state.subs.filter(L.isLive).forEach(function (s) {
-      occurrencesInMonth(s, y, m).forEach(function (o) {
+      var occDates = {};
+      L.occurrencesInMonth(s, y, m, today).forEach(function (o) {
+        occDates[o.date] = true;
         (byDay[o.date] = byDay[o.date] || []).push({ name: s.name, manual: s.payment_mode === 'manual', amount: L.toTWD(o.amount, s.currency) });
       });
-      if (s.status === 'trial' && s.trial_end && s.trial_end >= r.start && s.trial_end <= r.end) {
+      // 試用建檔時 first_billing＝trial_end，同日已有發生就不要再加一筆
+      if (s.status === 'trial' && s.trial_end && s.trial_end >= r.start && s.trial_end <= r.end && !occDates[s.trial_end]) {
         (byDay[s.trial_end] = byDay[s.trial_end] || []).push({ name: s.name + '(試用到期)', manual: false, amount: L.toTWD(L.dueAmount(s), s.currency) });
       }
     });
@@ -892,7 +936,8 @@
       var items = byDay[ds] || [];
       var isToday = ds === today;
       html += '<div class="day' + (isToday ? ' today' : '') + '" data-date="' + ds + '" role="button" tabindex="0" aria-label="' + ds + (items.length ? '，' + items.length + ' 筆' : '') + '"><span class="num">' + day + '</span>' +
-        items.map(function (it) { return '<div class="dot' + (it.manual ? ' manual' : '') + '" title="' + esc(it.name) + '"></div>'; }).join('') +
+        items.slice(0, 4).map(function (it) { return '<div class="dot' + (it.manual ? ' manual' : '') + '" title="' + esc(it.name) + '"></div>'; }).join('') +
+        (items.length > 4 ? '<div class="dot-more">+' + (items.length - 4) + '</div>' : '') +
         '</div>';
     }
     $('calGrid').innerHTML = html;
@@ -924,7 +969,14 @@
     var y = +t[0], m = +t[1];
     var nm = m === 12 ? 1 : m + 1, ny = m === 12 ? y + 1 : y;
     var live = state.subs.filter(L.isLive);
-    $('statNextMonth').textContent = twd(sumOccurrences(live, ny, nm));
+    if (!state.loggedIn || state.loadError) {
+      $('statNextMonth').textContent = '—';
+      $('statYearTotal').textContent = '—';
+      $('catBars').innerHTML = '<div class="muted">尚無資料</div>';
+      $('catBarsYear').innerHTML = '<div class="muted">尚無資料</div>';
+      return;
+    }
+    $('statNextMonth').textContent = twd(L.sumOccurrences(state.subs, ny, nm, null, L.todayStr()));
 
     var cats = {};
     live.filter(function (s) { return s.type !== 'credit_card'; }).forEach(function (s) {
@@ -932,6 +984,7 @@
       cats[c] = (cats[c] || 0) + L.toTWD(L.monthlyAvg(s), s.currency);
     });
     var entries = Object.keys(cats).map(function (k) { return [k, cats[k]]; })
+      .filter(function (e) { return e[1] > 0; })
       .sort(function (a, b) { return b[1] - a[1]; });
     var cb = $('catBars');
     if (!entries.length) {
@@ -949,6 +1002,7 @@
     var noCard = live.filter(function (s) { return s.type !== 'credit_card'; });
     var yearCats = L.annualByCategory(noCard);
     var yearEntries = Object.keys(yearCats).map(function (k) { return [k, yearCats[k]]; })
+      .filter(function (e) { return e[1] > 0; })
       .sort(function (a, b) { return b[1] - a[1]; });
     var yearTotal = L.annualTotal(noCard);
     $('statYearTotal').textContent = twd(yearTotal);
@@ -1013,7 +1067,11 @@
 
   $('gmailDisconnect').addEventListener('click', async function () {
     if (!confirm('確定中斷 Gmail 連接？已儲存的授權會刪除，已匯入的訂閱不受影響。')) return;
-    await fetch('api/gmail/disconnect', { method: 'POST' });
+    var dr = await fetch('api/gmail/disconnect', { method: 'POST' });
+    var dj = await dr.json().catch(function () { return {}; });
+    if (dj && dj.ok && dj.revoked === false) {
+      alert('已刪除本站儲存的授權，但 Google 端撤銷未成功，建議到 Google 帳戶的第三方存取頁手動移除。');
+    }
     gmail.candidates = [];
     $('candCard').style.display = 'none';
     $('unparsedCard').style.display = 'none';
@@ -1041,7 +1099,7 @@
       return '<label class="cand' + (off ? ' off' : '') + '">' +
         '<input type="checkbox" data-cand="' + i + '"' + (off ? ' disabled' : ' checked') + '>' +
         '<div><div class="cname">' + esc(c.name) + ' ' + badges + '</div>' +
-        '<div class="cmeta">' + moneyOf(c) + '・' + cycleLabel(c.cycle) + '・首次扣款 ' + esc(c.first_billing || '') +
+        '<div class="cmeta">' + (c.amount ? moneyOf(c) : '金額待填') + '・' + cycleLabel(c.cycle) + '・首次扣款 ' + esc(c.first_billing || '') +
         (c.status === 'trial' ? '・試用到期 ' + esc(c.trial_end || '') : '') + '</div>' +
         '<div class="cmeta">信件：' + esc((c.evidence && c.evidence.subject) || '') + '（' + esc((c.evidence && c.evidence.date) || '') + '）</div>' +
         flagLine + '</div></label>';
@@ -1063,14 +1121,12 @@
         return;
       }
       $('scanSummary').textContent = '掃了 ' + j.scanned + ' 封收據信，辨識出 ' + j.matched + ' 筆' +
-        (j.dupCount ? '（同月重複 ' + j.dupCount + ' 封已合併）' : '') + '。';
+        (j.dupCount ? '（重複收據 ' + j.dupCount + ' 封已合併）' : '') + '。';
       renderCandidates(j.candidates || []);
       var up = $('unparsedCard');
-      if (j.unparsed && j.unparsed.length) {
+      if (j.unparsedCount) {
         up.style.display = 'block';
-        $('unparsedList').innerHTML = j.unparsed.map(function (u) {
-          return '<div style="padding:4px 0">・' + esc(u.subject || '(無主旨)') + '（' + esc(u.date || '') + '）</div>';
-        }).join('');
+        $('unparsedList').innerHTML = '<div style="padding:4px 0">另有 ' + j.unparsedCount + ' 封信無法辨識為訂閱收據，未列入候選。</div>';
       } else {
         up.style.display = 'none';
       }
@@ -1130,8 +1186,14 @@
 
   function csvCell(v) {
     var s = String(v == null ? '' : v);
-    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; // 防 CSV 公式注入
-    return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    // 防 CSV 公式注入：開頭空白/控制字元（含 \r）後面接 =+-@ 也要擋，Excel 會先修剪再判斷
+    var probe = s.replace(/^[\s\u0000-\u0020]+/, '');
+    if (/^[=+\-@]/.test(probe)) s = "'" + s;
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  function payModeLabel(s) {
+    return s.payment_mode === 'manual' ? '手動繳費'
+      : s.payment_mode === 'auto_min' ? '自動扣（最低）' : '自動扣款';
   }
 
   // 匯出 CSV：欄位 名稱、類型、金額、幣別、週期、下次扣款日、狀態、來源；
@@ -1139,11 +1201,24 @@
   function exportCSV() {
     if (!state.subs.length) { alert('還沒有資料可匯出'); return; }
     var today = L.todayStr();
-    var head = ['名稱', '類型', '金額', '幣別', '週期', '下次扣款日', '狀態', '來源'];
+    var head = ['名稱', '類型', '分類', '金額', '幣別', '週期', '繳費方式', '付款方式',
+      '下次扣款/截止日', '試用到期日', '分期總額', '總期數', '已繳期數', '每期金額',
+      '結帳日', '繳款截止日', '最低應繳', '卡號末四碼', '狀態', '來源', '備註'];
     var lines = [head.map(csvCell).join(',')];
     state.subs.forEach(function (s) {
       var nd = L.nextDueDate(s, today) || '';
-      lines.push([s.name, typeLabel(s.type), s.amount, s.currency, cycleLabel(s.cycle), nd, statusLabel(s.status), sourceLabel(s.source)].map(csvCell).join(','));
+      lines.push([s.name, typeLabel(s.type), s.category || '', s.amount, s.currency,
+        cycleLabel(s.cycle) + (s.cycle === 'custom' ? '(' + s.cycle_days + '天)' : ''),
+        payModeLabel(s), s.pay_method || '', nd, s.trial_end || '',
+        s.total_amount == null ? '' : s.total_amount,
+        s.total_installments == null ? '' : s.total_installments,
+        s.paid_installments == null ? '' : s.paid_installments,
+        s.installment_amount == null ? '' : s.installment_amount,
+        s.statement_day == null ? '' : s.statement_day,
+        s.due_day == null ? '' : s.due_day,
+        s.min_payment == null ? '' : s.min_payment,
+        s.card_last4 || '', statusLabel(s.status), sourceLabel(s.source), s.note || ''
+      ].map(csvCell).join(','));
     });
     downloadFile('subscriptions.csv', '\uFEFF' + lines.join('\r\n'), 'text/csv;charset=utf-8');
   }
@@ -1153,9 +1228,19 @@
     var today = L.todayStr();
     var rows = state.subs.map(function (s) {
       return {
-        name: s.name, type: s.type, amount: s.amount, currency: s.currency,
-        cycle: s.cycle, nextDue: L.nextDueDate(s, today) || null,
-        status: s.status, source: s.source || 'manual'
+        name: s.name, type: s.type, category: s.category || '', amount: s.amount,
+        currency: s.currency, cycle: s.cycle, cycleDays: s.cycle_days || null,
+        paymentMode: s.payment_mode, payMethod: s.pay_method || '',
+        nextDue: L.nextDueDate(s, today) || null, trialEnd: s.trial_end || null,
+        totalAmount: s.total_amount == null ? null : s.total_amount,
+        totalInstallments: s.total_installments == null ? null : s.total_installments,
+        paidInstallments: s.paid_installments == null ? null : s.paid_installments,
+        installmentAmount: s.installment_amount == null ? null : s.installment_amount,
+        statementDay: s.statement_day == null ? null : s.statement_day,
+        dueDay: s.due_day == null ? null : s.due_day,
+        minPayment: s.min_payment == null ? null : s.min_payment,
+        cardLast4: s.card_last4 || '',
+        status: s.status, source: s.source || 'manual', note: s.note || ''
       };
     });
     downloadFile('subscriptions.json', JSON.stringify(rows, null, 2), 'application/json;charset=utf-8');
@@ -1242,8 +1327,11 @@
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ confirm: 'DELETE_ALL' })
       });
-      var j = await r.json();
-      if (!j.ok) { alert('刪除失敗：' + (j.error || '未知錯誤')); return; }
+      var j = await r.json().catch(function () { return {}; });
+      if (!r.ok || !j.ok) { alert('刪除失敗：' + (j.message || j.error || ('HTTP ' + r.status))); return; }
+      try { localStorage.removeItem('feedToken'); } catch (e) { /* ignore */ }
+      $('feedTokenOut').textContent = '';
+      refreshFeedTokenStatus();
       await load();
       alert('全部資料已刪除。');
     } catch (e) {

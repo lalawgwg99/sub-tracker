@@ -8,7 +8,7 @@ import { ensureSchema, claimLegacyData } from '../subs.js';
 const json = (obj, status = 200) =>
   new Response(JSON.stringify(obj), {
     status,
-    headers: { 'Content-Type': 'application/json' }
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
   });
 
 export async function onRequestGet({ env, request }) {

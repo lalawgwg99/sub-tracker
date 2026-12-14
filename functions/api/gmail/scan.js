@@ -1,9 +1,11 @@
 /* POST /api/gmail/scan — 掃過去 12 個月收據，解析成候選清單（不寫入 subs）。
- * 流程：讀帳號 → 解密 refresh token → 換 access token → Gmail list（from:{商家網域} newer_than:12m，
- * 最多 100 封）→ 逐封抓取解析 → 掃描內去重 → 對照現有 subs 標旗。
+ * 流程：冷卻檢查（60 秒）→ 讀帳號 → 解密 refresh token → 換 access token →
+ * Gmail list（from:{商家網域} subject:{收據關鍵字} newer_than:12m，最多 100 封）→
+ * 逐封抓取解析 → 掃描內去重 → 對照現有 subs 標旗。
  * 回傳：{ candidates:[{...candidate, gmail_message_id, flags}], scanned, matched,
- *   dupCount, unparsed:[{from, subject, date, reason}] } */
-import { ensureGmailSchema, getAccount, saveAccount } from '../../gmail-store.js';
+ *   dupCount, unparsedCount }
+ * 未解析信件不回傳主旨／寄件者（非收據信的內容不該露出來，QA P0-3）。 */
+import { ensureGmailSchema, getAccount, saveAccount, secondsSinceLastScan, markScanStarted } from '../../gmail-store.js';
 import {
   gmailSearchQuery
 } from '../../gmail-patterns.js';
@@ -17,6 +19,7 @@ const json = (obj, status = 200) =>
   new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json' } });
 
 const MAX_MESSAGES = 100;
+const SCAN_COOLDOWN_SECONDS = 60;
 
 export async function onRequestPost({ env, request }) {
   try {
@@ -28,6 +31,17 @@ export async function onRequestPost({ env, request }) {
     if (!acc) {
       return json({ ok: false, error: 'gmail_not_connected', message: '尚未連接 Gmail，請先到「掃描」頁連接' }, 401);
     }
+    // 掃描冷卻：同一使用者 60 秒內重複掃描擋下，避免連點打爆 Gmail 配額
+    const sinceLast = await secondsSinceLastScan(env, auth.user.email);
+    if (sinceLast !== null && sinceLast < SCAN_COOLDOWN_SECONDS) {
+      const retryAfter = Math.ceil(SCAN_COOLDOWN_SECONDS - sinceLast);
+      return json({
+        ok: false, error: 'scan_cooldown',
+        message: '掃描太頻繁，請 ' + retryAfter + ' 秒後再試',
+        retry_after_seconds: retryAfter
+      }, 429);
+    }
+    await markScanStarted(env, auth.user.email);
     let tok;
     try {
       tok = await getAccessToken(env, request, acc);
@@ -56,7 +70,7 @@ export async function onRequestPost({ env, request }) {
 
     const subs = await listSubs(env, auth.user.email);
     const candidates = [];
-    const unparsed = [];
+    let unparsedCount = 0;
     let scanned = 0;
 
     // 分批抓取（每批 10 封平行）
@@ -70,7 +84,7 @@ export async function onRequestPost({ env, request }) {
         scanned++;
         const c = parseReceipt(msg);
         if (!c) {
-          unparsed.push({ from: msg.from, subject: msg.subject, date: msg.date, reason: 'no_match_or_no_amount' });
+          unparsedCount++; // 只計數，不回傳主旨／寄件者（QA P0-3）
           continue;
         }
         c.gmail_message_id = msg.id;
@@ -87,7 +101,7 @@ export async function onRequestPost({ env, request }) {
       matched: dd.kept.length,
       dupCount: dd.dupCount,
       candidates: dd.kept,
-      unparsed: unparsed.slice(0, 50)
+      unparsedCount: unparsedCount
     });
   } catch (e) {
     const msg = String((e && e.message) || e);

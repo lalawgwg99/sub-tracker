@@ -24,7 +24,12 @@ export async function onRequestGet({ env, request }) {
         const r = await env.DB.prepare('SELECT * FROM ' + t).all();
         data.tables[t] = r.results || [];
       } catch (e) {
-        data.tables[t] = [];
+        // 單表查詢失敗就整份失敗：回空表會讓 backup.sh 以為備份成功，
+        // 真正要還原時才發現是空的。
+        return new Response(JSON.stringify({
+          ok: false, error: 'backup_table_failed', table: t,
+          message: '備份失敗：' + t + ' 表查詢錯誤'
+        }), { status: 500, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
       }
     }
     data.counts = {};

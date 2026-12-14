@@ -8,7 +8,7 @@ import { requireAuth } from '../../auth.js';
 const json = (obj, status = 200) =>
   new Response(JSON.stringify(obj), {
     status,
-    headers: { 'Content-Type': 'application/json' }
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
   });
 
 export async function onRequestPost({ env, request }) {
@@ -23,7 +23,13 @@ export async function onRequestPost({ env, request }) {
     if (body.confirm !== 'DELETE_ALL') {
       return json({ ok: false, error: 'confirm_required', message: '請傳 confirm=DELETE_ALL' }, 400);
     }
-    await deleteAllData(env, auth.user.email);
+    const r = await deleteAllData(env, auth.user.email);
+    if (!r.ok) {
+      return json({
+        ok: false, error: 'delete_failed', failed: r.failed,
+        message: '部分資料刪除失敗，請稍後再試（未刪除：' + (r.failed || []).join('、') + '）'
+      }, 500);
+    }
     return json({ ok: true, deleted: true });
   } catch (e) {
     return json({ ok: false, error: 'server_error', message: String((e && e.message) || e) }, 500);

@@ -9,6 +9,7 @@
 <meta property="og:title" content="訂閱管家">
 <meta property="og:description" content="每月自動扣款、忘記繳會被罰錢的東西，集中一處提醒。">
 <meta property="og:type" content="website">
+<meta property="og:image" content="https://sub-tracker-83g.pages.dev/icon.svg">
 <meta property="og:locale" content="zh_TW">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -142,7 +143,7 @@
       <div class="fold-body">
         <p class="muted" style="margin-top:0">我們不存信件全文、不存銀行帳號、不存完整卡號。Gmail 授權可隨時中斷，token 會一併刪除。</p>
         <p class="muted">資料存在 Cloudflare（Pages＋D1）；存的是名稱、金額、日期、分類、卡號末四碼，Gmail 授權 token 加密儲存。蒐集目的只有到期提醒；保存到你刪除為止；查詢、匯出、刪除站內都有按鈕。</p>
-        <p class="muted">到期前會寄 email 提醒到你的登入信箱，站內清單也會顯示。提醒是輔助，重要帳單請同時設銀行自動扣繳，不要只靠這裡。</p>
+        <p class="muted">到期前站內清單會顯示，也可訂閱行事曆提醒。email 提醒目前僅寄給站長本人，測試期間請以站內清單與行事曆提醒為準。提醒是輔助，重要帳單請同時設銀行自動扣繳，不要只靠這裡。</p>
         <p class="muted">目前免費使用；未來若收費，匯出與刪除永遠免費，不會鎖你的資料。</p>
         <div class="btnrow">
           <button class="ghost danger" id="deleteAllBtn">刪除我的全部資料</button>
@@ -174,7 +175,7 @@
         <input id="a_name" placeholder="例：Netflix" maxlength="100" list="nameSuggest">
         <datalist id="nameSuggest"></datalist>
         <div class="grid2" id="a_amount_row">
-          <div><label id="a_amount_label">金額 *</label><input id="a_amount" type="number" min="0" step="0.01" placeholder="390"></div>
+          <div><label id="a_amount_label">金額 *</label><input id="a_amount" type="number" min="0" step="0.01" placeholder="例：300"></div>
           <div><label>幣別</label>
             <select id="a_currency"><option value="TWD">TWD</option><option value="USD">USD</option></select>
           </div>
@@ -290,8 +291,6 @@
           <button type="button" data-v="auto">自動扣款</button>
         </div>
         <details class="fold" id="c_fold"><summary>更多設定</summary><div class="fold-body">
-          <label>課稅年度</label>
-          <input id="c_tax_year" type="number" min="2000" max="2100">
           <label>備註</label>
           <textarea id="c_note" maxlength="500"></textarea>
         </div></details>

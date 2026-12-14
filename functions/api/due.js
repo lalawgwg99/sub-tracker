@@ -5,18 +5,18 @@
  *
  * 兩種模式（v3）：
  *   A. 使用者模式：帶 Cloudflare Access JWT，只算該 user 自己的到期，
- *      有設 Resend 就寄到該 user 的 email。
- *   B. 系統模式：cron 排程帶 DUE_CRON_SECRET（Authorization Bearer 或 ?key=），
+ *      唯讀回 JSON、不寄信（寄信只留系統模式，避免登入者反覆呼叫燒額度）。
+ *   B. 系統模式：cron 排程帶 DUE_CRON_SECRET（只收 Authorization Bearer header），
  *      逐 user 算到期、逐 user 寄信；回應只給計數，不回任何人的到期明細。
  *      （分批 cursor 與額度守門在第二件補；本件先把按 user 拆開。）
  * 兩種都不是 → 401 login_required。沒設 Resend 只回 JSON，不影響排程打卡。
  */
-import { getDue, todayStr, toTWD, installmentSummary, isInstallment } from '../logic.js';
+import { getDue, toTWD, installmentSummary, isInstallment } from '../logic.js';
 import { ensureSchema, listSubs } from './subs.js';
 import { verifyAccessJwt, isCronCall } from '../auth.js';
 import {
-  ensureReminderSchema, selectBatchUsers, quotaAllows, todayRunId,
-  getRun, saveRun, getSentToday, logReminder, BATCH_SIZE
+  ensureReminderSchema, selectBatchUsers, quotaAllows, todayRunId, taipeiTodayStr,
+  getRun, saveRun, getSentToday, getSentUserIds, getDeferredUserIds, logReminder, BATCH_SIZE
 } from '../reminder.js';
 
 function money(n) {
@@ -24,6 +24,7 @@ function money(n) {
 }
 
 function moneyOf(s) {
+  if (!s.amount) return '依帳單';
   return s.currency === 'USD' ? 'US$' + s.amount : money(s.amount);
 }
 
@@ -104,30 +105,30 @@ async function sendResendEmail(env, to, subject, text) {
   }
 }
 
-// 算一位使用者的到期並（有需要時）寄信；回傳 {count, email}
-async function processUser(env, userId, today) {
+// 算一位使用者的到期（不寄信）；回傳 {due, count}
+async function computeDue(env, userId, today) {
   const subs = await listSubs(env, userId);
   const due = getDue(subs, today);
   const count = due.remindNow.length + due.trialEnding.length;
-  let email = { sent: false, reason: 'nothing_due' };
-  if (count > 0) {
-    const subject = '' + today + ' 到期提醒（' + count + ' 筆）';
-    const to = userId === 'legacy' ? (env.REMIND_EMAIL || '') : userId;
-    email = await sendResendEmail(env, to, subject, buildText(due, today));
-  }
-  return { due: due, count: count, email: email };
+  return { due: due, count: count };
+}
+
+async function sendDueEmail(env, userId, today, r) {
+  const subject = '' + today + ' 到期提醒（' + r.count + ' 筆）';
+  const to = userId === 'legacy' ? (env.REMIND_EMAIL || '') : userId;
+  return sendResendEmail(env, to, subject, buildText(r.due, today));
 }
 
 export async function onRequestGet({ env, request }) {
   try {
     const blocked = await ensureSchema(env);
     if (blocked) return blocked;
-    const today = todayStr();
+    const today = taipeiTodayStr();
 
-    // A. 使用者模式：只算自己的
+    // A. 使用者模式：只算自己的，唯讀不寄信
     const auth = await verifyAccessJwt(request, env);
     if (!auth.error) {
-      const r = await processUser(env, auth.email, today);
+      const r = await computeDue(env, auth.email, today);
       return new Response(JSON.stringify({
         ok: true,
         mode: 'user',
@@ -136,8 +137,8 @@ export async function onRequestGet({ env, request }) {
         trialEnding: r.due.trialEnding,
         remindNow: r.due.remindNow,
         overdue: r.due.overdue,
-        email: r.email
-      }), { headers: { 'Content-Type': 'application/json' } });
+        email: { sent: false, reason: 'user_mode_readonly' }
+      }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
     }
 
     // B. 系統模式：cron 帶密鑰，分批處理（第二件）
@@ -160,41 +161,83 @@ export async function onRequestGet({ env, request }) {
       const startCursor = cursorParam !== null ? cursorParam : (run ? run.last_user_id : '');
       const sel = selectBatchUsers(ids, startCursor, BATCH_SIZE);
       let sentToday = await getSentToday(env, today);
-      let sent = run ? run.sent_count : 0;
+      let runSent = run ? run.sent_count : 0;
+      let sentThisCall = 0;
       let processed = 0;
       let lastProcessed = startCursor;
       let quotaStopped = false;
       const deferred = [];
+      // 去重以 log 為準：今天已寄過的人，游標怎麼跳都不重寄
+      const sentIds = await getSentUserIds(env, runId);
+      const deferredIds = new Set(await getDeferredUserIds(env, runId));
+
+      async function handleUser(uid) {
+        // 回傳 'sent' | 'deferred' | 'no_due' | 'already_sent' | 'quota'
+        if (sentIds.has(uid)) return 'already_sent';
+        const r = await computeDue(env, uid, today);
+        if (r.count === 0) {
+          await logReminder(env, runId, uid, 0, 'no_due');
+          return 'no_due';
+        }
+        if (!quotaAllows(sentToday)) {
+          // 配額停寄也要記 deferred（同一人同日只記一次），不靜默丟掉
+          if (!deferredIds.has(uid)) {
+            await logReminder(env, runId, uid, 0, 'deferred');
+            deferredIds.add(uid);
+          }
+          deferred.push(uid);
+          return 'quota';
+        }
+        const email = await sendDueEmail(env, uid, today, r);
+        if (email.sent) {
+          sentToday++; runSent++; sentThisCall++;
+          sentIds.add(uid);
+          deferredIds.delete(uid);
+          await logReminder(env, runId, uid, 1, 'sent');
+          return 'sent';
+        }
+        // 寄失敗：記 deferred，同日補觸發會重試（見下方重試段）
+        await logReminder(env, runId, uid, 0, 'deferred');
+        deferredIds.add(uid);
+        deferred.push(uid);
+        return 'deferred';
+      }
+
       for (const uid of sel.batch) {
-        if (!quotaAllows(sentToday)) { quotaStopped = true; break; }
-        const r = await processUser(env, uid, today);
+        const st = await handleUser(uid);
         processed++;
         lastProcessed = uid;
-        if (r.email.sent) {
-          sent++; sentToday++;
-          await logReminder(env, runId, uid, 1, 'sent');
-        } else if (r.count > 0) {
-          // 該提醒但沒寄出去（缺 Resend 設定或寄信失敗）：記下來，不要靜默丟掉
-          await logReminder(env, runId, uid, 0, 'deferred');
-          deferred.push(uid);
-        } else {
-          await logReminder(env, runId, uid, 0, 'no_due');
-        }
+        if (st === 'quota') quotaStopped = true;
       }
-      const done = sel.done && !quotaStopped;
+
+      // 重試段：主掃描到尾（或本批已含全部）後，同日 deferred 未寄成功的人
+      // 再試一次；配額已滿就停在 deferred 狀態，回應如實揭露。
+      let pendingDeferred = Array.from(deferredIds);
+      if (sel.done && pendingDeferred.length) {
+        for (const uid of pendingDeferred.slice(0, BATCH_SIZE)) {
+          if (sel.batch.indexOf(uid) !== -1) continue; // 本批剛處理過
+          const st = await handleUser(uid);
+          processed++;
+          if (st === 'quota') quotaStopped = true;
+        }
+        pendingDeferred = Array.from(deferredIds);
+      }
+
+      const done = sel.done && pendingDeferred.length === 0;
       await saveRun(env, {
         run_id: runId,
         started_at: run ? run.started_at : new Date().toISOString(),
-        last_user_id: done ? sel.nextCursor : lastProcessed,
-        done: done, sent_count: sent, total_users: ids.length
+        last_user_id: sel.done ? sel.nextCursor : lastProcessed,
+        done: done, sent_count: runSent, total_users: ids.length
       });
       return new Response(JSON.stringify({
         ok: true, mode: 'system', today: today, run_id: runId,
         users_total: ids.length, users_processed: processed,
-        emails_sent: sent, emails_sent_today: sentToday,
-        deferred: deferred, quota_stopped: quotaStopped,
-        cursor: done ? sel.nextCursor : lastProcessed, done: done
-      }), { headers: { 'Content-Type': 'application/json' } });
+        emails_sent: sentThisCall, emails_sent_today: sentToday,
+        deferred: deferred, deferred_pending: pendingDeferred,
+        quota_stopped: quotaStopped,
+        cursor: sel.done ? sel.nextCursor : lastProcessed, done: done
+      }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
     }
 
     return new Response(JSON.stringify({
