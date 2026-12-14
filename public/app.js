@@ -554,7 +554,7 @@
       hint.textContent = '金額每期會變，填上期金額只當參考，或留空。提醒只講繳費期間快到了，叫你去看帳單。';
     } else if ($('a_currency').value === 'USD' && amt > 0) {
       hint.style.display = 'block';
-      hint.textContent = '約 NT$' + Math.round(amt * L.USD_RATE).toLocaleString('en-US') + '（匯率 1:32 估算，不含海外刷卡手續費）';
+      hint.textContent = '約 NT$' + Math.round(amt * L.USD_RATE).toLocaleString('en-US') + '，含海外刷卡手續費 1.5% 約 NT$' + Math.round(amt * L.USD_RATE * 1.015).toLocaleString('en-US') + '（匯率 1:32 估算，實際依銀行入帳）';
     } else {
       hint.style.display = 'none';
       hint.textContent = '';
