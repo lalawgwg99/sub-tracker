@@ -275,3 +275,78 @@ nav.tabbar button.on { color: var(--ink); font-weight: 700; }
 }
 
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* 桌機版面（2026-12-14 榮德抓包：640px 窄欄置中不是桌機版）
+ * ≥1024px 單獨設計：容器 1160px、導覽移上方、hero 大數字左＋摘要右、
+ * 到期清單與全部清單雙欄。手機樣式全在上面，這裡只覆寫、不回頭改。 */
+@media (min-width: 1024px) {
+  body {
+    display: flex; flex-direction: column; min-height: 100dvh;
+    padding-bottom: 0;
+  }
+  main, header.top, footer.site {
+    width: 100%; max-width: 1160px;
+    padding-left: 32px; padding-right: 32px;
+  }
+  main { flex: 1 0 auto; padding-bottom: 48px; }
+  header.top { padding-top: 32px; }
+  header.top h1 { font-size: 17px; }
+  header.top .today { font-size: 13px; }
+  footer.site { padding-bottom: 40px; }
+
+  /* 底部籤條改上方導覽：DOM 順序不動，靠 flex order 提到最前、sticky 貼頂 */
+  nav.tabbar {
+    order: -1; position: sticky; top: 0; height: 60px;
+    padding: 0 max(32px, calc((100% - 1160px) / 2 + 32px));
+    border-top: 0; border-bottom: 1px solid var(--line);
+    justify-content: flex-start; gap: 4px;
+  }
+  nav.tabbar button {
+    flex: none; flex-direction: row; gap: 8px;
+    padding: 0 18px; font-size: 14px; height: 100%;
+  }
+  nav.tabbar button svg { width: 20px; height: 20px; }
+  nav.tabbar button:hover { color: var(--ink); }
+  nav.tabbar button.on { box-shadow: inset 0 -2px 0 var(--ink); }
+
+  /* 首屏主角：本月待繳大數字左、兩行摘要右，底下一條細線收尾 */
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    grid-template-areas: "label sub-paid" "total sub-year";
+    column-gap: 64px; align-items: end;
+    padding: 64px 0 40px;
+    border-bottom: 1px solid var(--line);
+  }
+  .hero .hero-label { grid-area: label; font-size: 15px; margin: 0; }
+  .hero .hero-total { grid-area: total; font-size: 76px; }
+  .hero .hero-sub { font-size: 15px; margin: 0; }
+  .hero .hero-sub:nth-child(3) { grid-area: sub-paid; }
+  .hero .hero-sub:nth-child(4) { grid-area: sub-year; align-self: start; margin-top: 10px; }
+
+  .sec-title { font-size: 30px; padding-top: 56px; }
+  #view-list .sec-title, #view-form .sec-title { padding-top: 40px; }
+  .privacy { max-width: 640px; margin-top: 40px; }
+
+  /* 清單雙欄：到期清單、全部清單、已取消清單同一種排法 */
+  #dueList, #subList, #histList {
+    display: grid; grid-template-columns: 1fr 1fr; column-gap: 56px;
+  }
+  #dueList > :only-child, #subList > :only-child, #histList > :only-child,
+  #dueList .empty, #subList .empty { grid-column: 1 / -1; }
+  details.row-detail { align-self: start; }
+  /* row-detail 的 r-* 沒吃到 .row 的樣式（既有問題），桌機雙欄下金額會浮在欄中間，這裡補齊 */
+  details.row-detail .r-left { min-width: 0; }
+  details.row-detail .r-name { font-size: 16px; font-weight: 700; line-height: 1.4; }
+  details.row-detail .r-meta { font-size: 12px; color: var(--muted); margin-top: 2px; line-height: 1.5; }
+  details.row-detail .r-right { margin-left: auto; text-align: right; flex: none; }
+  details.row-detail .r-amount { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  details.row-detail .r-when { font-size: 12px; color: var(--muted); margin-top: 2px; white-space: nowrap; }
+  details.row-detail summary:hover .r-name { text-decoration: underline; text-underline-offset: 3px; }
+
+  /* 摺疊內容與表單維持閱讀寬，不跟著容器拉滿 */
+  details.fold .fold-body { max-width: 840px; }
+  form.f { max-width: 720px; }
+  .save-bar { bottom: 16px; }
+  .cal-grid .day { min-height: 64px; font-size: 14px; }
+}
