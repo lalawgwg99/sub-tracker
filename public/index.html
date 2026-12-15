@@ -22,7 +22,8 @@ nav{display:flex;align-items:center;justify-content:space-between;padding:20px 0
 .brand img{width:32px;height:32px;border-radius:8px}
 .login-btn{display:inline-flex;align-items:center;min-height:44px;padding:0 22px;background:var(--ink);color:var(--bg);border-radius:999px;text-decoration:none;font-weight:600;font-size:15px}
 .login-btn:active{transform:scale(.97)}
-.hero{padding:72px 0 64px;border-bottom:1px solid var(--line)}
+.hero{padding:72px 0 64px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1.15fr .85fr;gap:56px;align-items:center}
+.hero-shot{width:100%;max-width:340px;justify-self:center;border-radius:28px;box-shadow:0 24px 60px rgba(43,38,34,.18);border:1px solid var(--line)}
 .hero h1{font-size:clamp(34px,6vw,64px);line-height:1.25;font-weight:800;letter-spacing:.01em;max-width:16em}
 .hero h1 .hl{color:var(--accent)}
 .hero p{margin-top:24px;font-size:18px;color:var(--muted);max-width:34em}
@@ -54,7 +55,8 @@ section .lead{color:var(--muted);max-width:38em;margin-bottom:40px}
 footer{padding:36px 0 48px;color:var(--muted);font-size:14px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 @media (max-width:720px){
   .wrap{padding:0 16px}
-  .hero{padding:44px 0 48px}
+  .hero{padding:44px 0 48px;grid-template-columns:1fr;gap:36px}
+  .hero-shot{max-width:300px}
   section{padding:48px 0}
   .steps{grid-template-columns:1fr;gap:32px}
   .kinds{grid-template-columns:1fr}
@@ -70,54 +72,57 @@ footer{padding:36px 0 48px;color:var(--muted);font-size:14px;display:flex;justif
   </nav>
 
   <header class="hero">
-    <h1>每個月自動扣的錢，<br>你還記得<span class="hl">有幾筆</span>？</h1>
-    <p>Netflix、iCloud、健身房、信用卡、電費、房租……訂閱管家幫你把這些每月要繳的錢整理成一張清單，掃描 Gmail 收據找出你忘記取消的訂閱，到期前寄 email 提醒你。不碰銀行帳號、不用密碼。</p>
-    <div class="cta">
-      <a class="cta-main" href="/app/">登入開始用</a>
-      <span class="cta-note">輸入 email 收驗證碼就能登入</span>
+    <div>
+      <h1>每個月自動扣的錢，<br>你還記得<span class="hl">有幾筆</span>？</h1>
+      <p>Netflix、健身房、信用卡、電費、房租，每個月都在默默扣錢，久了根本記不清。訂閱管家幫你把這些錢整理成一張清單，哪一筆快到期、這個月還要繳多少，一眼就看懂。不用綁銀行帳號，也不用想密碼。</p>
+      <div class="cta">
+        <a class="cta-main" href="/app/">免費登入試用</a>
+        <span class="cta-note">用 email 收驗證碼就能進去</span>
+      </div>
     </div>
+    <img class="hero-shot" src="shot-home.png" alt="訂閱管家首頁：本月待繳總額和最近要繳的項目">
   </header>
 
   <section>
     <h2>怎麼運作</h2>
-    <p class="lead">不用一筆一筆手動輸入。先讓它找，你只要確認。</p>
+    <p class="lead">不用一筆一筆自己打。先讓它幫你找，你看過點頭就好。</p>
     <div class="steps">
       <div class="step">
         <div class="no">1</div>
         <h3>掃描收據找訂閱</h3>
-        <p>授權後唯讀掃描過去 12 個月的 Gmail 收據，找出正在扣款的訂閱，連試用快到期、漲價都看得出來。</p>
+        <p>你同意之後，它會翻過去一年的 Gmail 收據信，找出還在扣款的訂閱。試用快到期、最近漲價的，也會標出來給你看。</p>
       </div>
       <div class="step">
         <div class="no">2</div>
         <h3>你確認，才加入清單</h3>
-        <p>找到的項目先列給你看，勾選了才匯入。信用卡、帳單、稅費也可以自己新增，金額浮動的可以留空。</p>
+        <p>找到的先列給你看，你勾了才放進清單。信用卡、電費、稅金也可以自己加；金額每個月不一樣的，留空就好。</p>
       </div>
       <div class="step">
         <div class="no">3</div>
         <h3>到期前提醒你</h3>
-        <p>扣款和繳費截止前寄 email 提醒，站內清單一眼看到本月待繳總額。也可以訂閱行事曆，手機日曆一起提醒。</p>
+        <p>快到期時先提醒你，首頁也看得到這個月還要繳多少。想用手機日曆提醒也可以，一鍵訂閱就好。</p>
       </div>
     </div>
   </section>
 
   <section>
     <h2>管的不只是訂閱</h2>
-    <p class="lead">台灣人每個月真正會被罰錢、被扣利息的，都在這裡。</p>
+    <p class="lead">忘記繳會被罰錢、被扣利息的，差不多都在這裡了。</p>
     <div class="kinds">
-      <div class="kind"><h3>訂閱</h3><p>影音、音樂、AI 工具、雲端空間、健身房。試用快結束先提醒，別被自動續訂偷襲。</p></div>
-      <div class="kind"><h3>信用卡</h3><p>記結帳日和繳款截止日，截止前提醒。自動扣全額、扣最低、手動繳，分得清清楚楚。</p></div>
-      <div class="kind"><h3>生活帳單</h3><p>水電瓦斯、電信網路、房租管理費。金額每期不一樣沒關係，提醒你去看帳單就好，不亂猜金額。</p></div>
-      <div class="kind"><h3>貸款・保險・分期</h3><p>房貸、車貸、學貸、保險費、分期付款。分期還剩幾期、最後一期多少錢，都幫你算好。</p></div>
-      <div class="kind"><h3>年度稅費</h3><p>牌照稅、房屋稅、所得稅、燃料費、地價稅。法定截止日自動帶入，提前一個月就提醒。</p></div>
-      <div class="kind"><h3>一年要花多少</h3><p>所有項目年化加總，一眼看到這些固定支出一年吃掉你多少錢。</p></div>
+      <div class="kind"><h3>訂閱</h3><p>看影片、聽音樂、健身房、雲端空間。免費試用快結束會先提醒，不會默默被續訂扣錢。</p></div>
+      <div class="kind"><h3>信用卡</h3><p>哪天結帳、哪天要繳清，都幫你記好，截止前提醒。自動扣全額、只扣最低、自己去繳，分得清清楚楚。</p></div>
+      <div class="kind"><h3>生活帳單</h3><p>水電、手機費、房租。金額每期不一樣沒關係，它只提醒你去看帳單，不會亂猜一個數字嚇你。</p></div>
+      <div class="kind"><h3>貸款・保險・分期</h3><p>房貸、車貸、保險、分期。分期還剩幾期、最後一期要繳多少，都算好給你看。</p></div>
+      <div class="kind"><h3>年度稅費</h3><p>牌照稅、房屋稅、所得稅這些一年一次的，截止日自動幫你填好，提前一個月就提醒。</p></div>
+      <div class="kind"><h3>一年要花多少</h3><p>全部加起來一年要花多少，一眼就知道。很多人才發現，原來固定支出這麼可觀。</p></div>
     </div>
   </section>
 
   <section class="privacy">
     <h2>你的資料，邊界很清楚</h2>
-    <p><strong>Gmail 只讀、不存信。</strong>掃描只查詢已知商家的收據信，不儲存信件全文，授權隨時可以取消。</p>
-    <p><strong>不碰銀行、不存密碼。</strong>登入用 email 驗證碼；卡號只記末四碼讓你認卡，完整卡號從不輸入。</p>
-    <p><strong>隨時帶走、隨時刪除。</strong>清單可匯出 CSV／JSON，帳號資料一鍵全刪。提醒是輔助，重要帳單請同時設銀行自動扣繳。</p>
+    <p><strong>信只看收據，不留全文。</strong>掃描只找商家的收據信，看完就丟，不會把你的信存起來。不想用了，隨時可以取消授權。</p>
+    <p><strong>不碰你的銀行。</strong>登入用 email 驗證碼，沒有密碼要記。信用卡只記最後四碼讓你認卡，完整卡號從來不用輸入。</p>
+    <p><strong>資料是你的。</strong>清單隨時可以匯出帶走，帳號資料一鍵全刪。提醒是幫手，重要的帳單還是建議同時設銀行自動扣繳，雙重保險。</p>
     <p><strong>email 提醒測試中。</strong>email 提醒目前僅寄給站長本人，測試期間請以站內清單與行事曆提醒為準。</p>
   </section>
 
@@ -126,11 +131,11 @@ footer{padding:36px 0 48px;color:var(--muted);font-size:14px;display:flex;justif
     <div class="price">
       <div>
         <div class="amount">免費</div>
-        <p>目前開放免費使用：清單、到期提醒、Gmail 掃描、行事曆訂閱、匯出，通通不用錢。</p>
+        <p>現在全部免費：清單、到期提醒、掃描收據、行事曆訂閱、匯出，都不用錢。</p>
       </div>
       <div>
         <div class="amount">NT$390<small>／年</small></div>
-        <p>Pro 規劃中，只收年費、沒有月費。先把免費版做到好用，再談收費；匯出和刪除永遠免費。</p>
+        <p>之後會有付費版，只收年費、沒有月費。先把免費版做到好用再說；匯出和刪除，永遠免費。</p>
       </div>
     </div>
   </section>
@@ -139,7 +144,7 @@ footer{padding:36px 0 48px;color:var(--muted);font-size:14px;display:flex;justif
 <section class="invite">
   <div class="wrap">
     <h2>免費試用開放中</h2>
-    <p>用你的 email 收驗證碼就能登入，不用密碼、不用信用卡。先掃一次收據，看看自己忘記取消了什麼。</p>
+    <p>用 email 收驗證碼就能登入，不用密碼、不用信用卡。先掃一次收據，看看自己忘記取消了什麼——很多人第一次掃完都嚇一跳。</p>
     <a class="cta-main" href="/app/">免費登入試用</a>
   </div>
 </section>
