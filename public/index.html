@@ -23,7 +23,10 @@ nav{display:flex;align-items:center;justify-content:space-between;padding:20px 0
 .login-btn{display:inline-flex;align-items:center;min-height:44px;padding:0 22px;background:var(--ink);color:var(--bg);border-radius:999px;text-decoration:none;font-weight:600;font-size:15px}
 .login-btn:active{transform:scale(.97)}
 .hero{padding:72px 0 64px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1.15fr .85fr;gap:56px;align-items:center}
-.hero-shot{width:100%;max-width:340px;justify-self:center;border-radius:28px;box-shadow:0 24px 60px rgba(43,38,34,.18);border:1px solid var(--line)}
+.hero-shot{width:100%;max-width:340px;justify-self:center;border-radius:28px;box-shadow:0 24px 60px rgba(43,38,34,.18);border:1px solid var(--line);display:block}
+.hero-poster{display:none}
+@media (prefers-reduced-motion:reduce){.hero-video{display:none}.hero-poster{display:block}}
+.steps-shot{display:block;width:100%;max-width:300px;margin:48px auto 0;border-radius:28px;box-shadow:0 24px 60px rgba(43,38,34,.18);border:1px solid var(--line)}
 .hero h1{font-size:clamp(34px,6vw,64px);line-height:1.25;font-weight:800;letter-spacing:.01em;max-width:16em}
 .hero h1 .hl{color:var(--accent)}
 .hero p{margin-top:24px;font-size:18px;color:var(--muted);max-width:34em}
@@ -80,7 +83,8 @@ footer{padding:36px 0 48px;color:var(--muted);font-size:14px;display:flex;justif
         <span class="cta-note">用 email 收驗證碼就能進去</span>
       </div>
     </div>
-    <img class="hero-shot" src="shot-home.png" alt="訂閱管家首頁：本月待繳總額和最近要繳的項目">
+    <video class="hero-shot hero-video" autoplay muted loop playsinline preload="metadata" poster="hero-poster.jpg" aria-label="手機收到到期提醒的示意短片"><source src="hero-loop.mp4" type="video/mp4"></video>
+    <img class="hero-shot hero-poster" src="hero-poster.jpg" alt="手機放在桌上，螢幕顯示安心提醒的勾選圖示">
   </header>
 
   <section>
@@ -103,6 +107,7 @@ footer{padding:36px 0 48px;color:var(--muted);font-size:14px;display:flex;justif
         <p>快到期時先提醒你，首頁也看得到這個月還要繳多少。想用手機日曆提醒也可以，一鍵訂閱就好。</p>
       </div>
     </div>
+    <img class="steps-shot" src="shot-home.png" alt="訂閱管家首頁：本月待繳總額和最近要繳的項目" loading="lazy">
   </section>
 
   <section>
