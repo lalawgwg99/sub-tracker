@@ -136,11 +136,11 @@ footer{padding:36px 0 48px;color:var(--muted);font-size:14px;display:flex;justif
     <div class="price">
       <div>
         <div class="amount">免費</div>
-        <p>現在全部免費：清單、到期提醒、掃描收據、行事曆訂閱、匯出，都不用錢。</p>
+        <p>清單、到期提醒、掃描收據、行事曆訂閱、匯出，都不用錢。免費版可放 20 筆。</p>
       </div>
       <div>
-        <div class="amount">NT$390<small>／年</small></div>
-        <p>之後會有付費版，只收年費、沒有月費。先把免費版做到好用再說；匯出和刪除，永遠免費。</p>
+        <div class="amount">分享解鎖</div>
+        <p>不收費。邀 1 位朋友登入，變 40 筆；邀 3 位，不限筆數，永久有效。匯出和刪除永遠免費。</p>
       </div>
     </div>
   </section>
@@ -160,5 +160,9 @@ footer{padding:36px 0 48px;color:var(--muted);font-size:14px;display:flex;justif
     <span>問題或建議：<a href="mailto:mumu9988@muse.ai">mumu9988@muse.ai</a></span>
   </footer>
 </div>
+<script>
+(function(){try{var r=new URLSearchParams(location.search).get('ref');
+if(r&&/^[a-z0-9]{8}$/i.test(r))localStorage.setItem('refCode',r.toLowerCase());}catch(e){}})();
+</script>
 </body>
 </html>

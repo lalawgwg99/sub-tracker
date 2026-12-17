@@ -412,6 +412,14 @@ export async function createSub(env, userId, input) {
   if (cnt && cnt.n >= MAX_SUBS_PER_USER) {
     return { error: '項目數已達上限（' + MAX_SUBS_PER_USER + ' 筆）', status: 429 };
   }
+  // 分享解鎖：免費 20 筆、邀 1 人 40 筆、邀 3 人不限（站長不限）
+  const isAdminUser = !!(env.ADMIN_EMAIL && env.ADMIN_EMAIL.trim().toLowerCase() === String(c.user_id).toLowerCase());
+  if (!isAdminUser && cnt) {
+    const cap = capFor(await invitedCount(env, c.user_id), false);
+    if (cnt.n >= cap) {
+      return { error: '免費版最多 ' + cap + ' 筆。分享給朋友、邀 1 人登入就變 40 筆，邀 3 人不限筆數（清單頁有你的邀請連結）。', status: 403, code: 'share_unlock' };
+    }
+  }
   const since = new Date(Date.now() - 60 * 1000).toISOString();
   const recent = await env.DB.prepare(
     'SELECT COUNT(*) AS n FROM subs WHERE user_id = ? AND created_at >= ?'
@@ -491,6 +499,7 @@ export async function deleteAllData(env, userId) {
 }
 
 import { requireAuth } from '../auth.js';
+import { invitedCount, capFor } from '../referral.js';
 
 const json = (obj, status = 200) =>
   new Response(JSON.stringify(obj), {

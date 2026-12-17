@@ -144,7 +144,47 @@
       state.loadError = true;
     }
     renderAll();
+    claimRefAndLoadInvite();
   }
+
+  /* ---- 分享解鎖：認領邀請＋邀請連結 ---- */
+  var inviteLink = '';
+  async function claimRefAndLoadInvite() {
+    if (!state.loggedIn) return;
+    try {
+      var ref = localStorage.getItem('refCode');
+      if (ref) {
+        await fetch('api/account/referral', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: ref }) });
+        localStorage.removeItem('refCode');
+      }
+    } catch (e) { /* 認領失敗不擋使用 */ }
+    try {
+      var r = await fetch('api/account/referral');
+      var j = await r.json();
+      if (!j.ok) return;
+      inviteLink = location.origin + '/?ref=' + j.code;
+      var capText = j.cap === null ? '不限筆數' : '目前上限 ' + j.cap + ' 筆';
+      var nextText = j.tier >= 2 ? '已全部解鎖，謝謝你分享。'
+        : j.tier === 1 ? '已邀 ' + j.invited + ' 人，再邀 ' + (3 - j.invited) + ' 人就不限筆數。'
+        : '已邀 ' + j.invited + ' 人，邀 1 人變 40 筆、邀 3 人不限筆數。';
+      $('inviteStatus').textContent = capText + '。' + nextText;
+      $('inviteChev').textContent = j.tier >= 2 ? '已全部解鎖' : '已邀 ' + j.invited + ' 人';
+    } catch (e) { /* 忽略 */ }
+  }
+  document.addEventListener('DOMContentLoaded', function () {
+    var copyBtn = $('inviteCopy'), shareBtn = $('inviteShare');
+    if (copyBtn) copyBtn.addEventListener('click', async function () {
+      if (!inviteLink) { alert('邀請連結載入中，請稍後再試'); return; }
+      try { await navigator.clipboard.writeText(inviteLink); copyBtn.textContent = '已複製'; setTimeout(function () { copyBtn.textContent = '複製邀請連結'; }, 2000); }
+      catch (e) { prompt('複製這個連結傳給朋友：', inviteLink); }
+    });
+    if (shareBtn) shareBtn.addEventListener('click', async function () {
+      if (!inviteLink) { alert('邀請連結載入中，請稍後再試'); return; }
+      var text = '我用訂閱管家管每個月自動扣的錢，到期前會提醒。免費的，你也試試：';
+      if (navigator.share) { try { await navigator.share({ title: '訂閱管家', text: text, url: inviteLink }); } catch (e) {} }
+      else { try { await navigator.clipboard.writeText(text + inviteLink); alert('已複製分享文字，貼給朋友就好'); } catch (e) { prompt('複製這段傳給朋友：', text + inviteLink); } }
+    });
+  });
 
   /* ---- 分頁切換 ---- */
   function switchView(id) {
