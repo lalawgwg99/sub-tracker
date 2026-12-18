@@ -187,10 +187,10 @@ button:disabled { opacity: 0.5; }
 .btnrow .spacer { flex: 1; }
 
 /* 表單：輸入框准框，其餘不框 */
-form.f label { display: block; font-size: 13px; color: var(--muted); margin: 20px 0 6px; }
+form.f label { display: block; font-size: 14px; font-weight: 600; color: var(--ink); margin: 14px 0 6px; }
 form.f label:first-child { margin-top: 8px; }
 form.f input, form.f select, form.f textarea {
-  width: 100%; font-family: inherit; font-size: 15px;
+  width: 100%; min-width: 0; font-family: inherit; font-size: 16px;
   border: 1px solid var(--line); border-radius: 8px;
   padding: 12px; background: var(--surface); color: var(--ink);
   min-height: 48px;
@@ -198,10 +198,11 @@ form.f input, form.f select, form.f textarea {
 form.f textarea { resize: vertical; min-height: 56px; }
 form.f .hint { font-size: 12px; color: var(--muted); margin: 6px 0 0; line-height: 1.7; }
 form.f .warn-line { font-size: 13px; color: var(--red); margin: 6px 0 0; }
-.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.grid2 { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 12px; }
 .seg { display: flex; gap: 8px; flex-wrap: wrap; }
 .seg button {
-  border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px;
+  flex: 1 1 auto; text-align: center;
+  border: 1px solid var(--line); border-radius: 999px; padding: 8px 10px;
   font-size: 14px; min-height: 44px; background: var(--surface);
   transition: background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out;
 }
@@ -381,3 +382,9 @@ nav.tabbar button.on { color: var(--ink); font-weight: 700; }
   .empty-hero { max-width: 520px; margin: 0 auto; padding-top: 72px; }
   #emptyHome .empty-kinds-label, #emptyHome .kind-row { max-width: 520px; margin-left: auto; margin-right: auto; }
 }
+
+/* 表單手機修正：iOS 日期欄不溢出、勾選框正常大小、儲存鈕不遮欄位 */
+form.f input[type="date"] { -webkit-appearance: none; appearance: none; text-align: left; }
+form.f input[type="checkbox"] { width: 22px; height: 22px; min-height: 22px; padding: 0; accent-color: var(--ink); vertical-align: -5px; margin-right: 8px; }
+#view-form { padding-bottom: 16px; }
+#view-form .sec-title, #view-list .sec-title { padding-top: 22px; }
