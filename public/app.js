@@ -938,7 +938,14 @@
     try {
       var r = await fetch(url, { method: method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       var j = await r.json();
-      if (!j.ok) { alert('儲存失敗：' + (j.error || '未知錯誤')); return; }
+      if (!j.ok) {
+        alert('儲存失敗：' + (j.error || '未知錯誤'));
+        if (String(j.error || '').indexOf('分享') >= 0) {
+          switchView('view-list');
+          var fi = $('foldInvite'); if (fi) { fi.open = true; fi.scrollIntoView({ behavior: 'smooth' }); }
+        }
+        return;
+      }
     } catch (e) {
       alert('儲存失敗：網路或伺服器問題，請再試一次');
       return;

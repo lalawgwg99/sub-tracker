@@ -482,7 +482,8 @@ export async function deleteSub(env, id, userId) {
 export async function deleteAllData(env, userId) {
   const tables = [
     'subs', 'price_history', 'scan_candidates',
-    'gmail_accounts', 'user_feed_tokens', 'reminder_log'
+    'gmail_accounts', 'user_feed_tokens', 'reminder_log',
+    'invite_codes'
   ];
   const failed = [];
   for (const t of tables) {
@@ -493,6 +494,11 @@ export async function deleteAllData(env, userId) {
       // 不准假裝刪除成功（Gmail token 刪不掉還回 ok 是 P0）。
       if (!/no such table/i.test(String((e && e.message) || e))) failed.push(t);
     }
+  }
+  try {
+    await env.DB.prepare('DELETE FROM referrals WHERE invitee = ? OR inviter = ?').bind(userId, userId).run();
+  } catch (e) {
+    if (!/no such table/i.test(String((e && e.message) || e))) failed.push('referrals');
   }
   if (failed.length) return { ok: false, error: 'delete_failed', failed: failed };
   return { ok: true };
