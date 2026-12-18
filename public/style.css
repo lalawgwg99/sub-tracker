@@ -51,7 +51,7 @@ header.top h1 { font-size: 15px; font-weight: 700; margin: 0; letter-spacing: 2p
 header.top .today { font-size: 12px; color: var(--muted); white-space: nowrap; }
 
 /* 首屏唯一焦點：本月待繳總額 */
-.hero { padding: 48px 0 8px; }
+.hero { padding: 30px 0 4px; }
 .hero .hero-label { font-size: 14px; color: var(--muted); margin: 0 0 4px; }
 .hero .hero-total {
   font-size: 48px; font-weight: 700; line-height: 1.15; letter-spacing: -0.02em;
@@ -362,4 +362,22 @@ nav.tabbar button.on { color: var(--ink); font-weight: 700; }
   form.f { max-width: 720px; }
   .save-bar { bottom: 16px; }
   .cal-grid .day { min-height: 64px; font-size: 14px; }
+}
+
+/* 空清單首頁：先引導放第一筆，不秀一排 0 */
+.empty-hero { text-align: center; padding: 44px 0 8px; }
+.empty-hero svg { display: block; margin: 0 auto; }
+.empty-title { font-size: 27px; line-height: 1.45; font-weight: 800; margin: 22px 0 0; letter-spacing: .01em; }
+.empty-sub { color: var(--muted); font-size: 15px; line-height: 1.8; margin: 12px 0 26px; }
+.btn-primary, .btn-ghost { display: block; width: 100%; min-height: 52px; border-radius: 14px; font-size: 16px; font-weight: 700; cursor: pointer; }
+.btn-primary { background: var(--ink); color: #f6f3ef; border: 0; }
+.btn-ghost { background: none; color: var(--ink); border: 1px solid var(--line); margin-top: 10px; }
+.empty-kinds-label { color: var(--muted); font-size: 13px; margin: 34px 0 4px; }
+.kind-row { display: flex; align-items: baseline; gap: 12px; width: 100%; min-height: 56px; padding: 14px 2px; background: none; border: 0; border-bottom: 1px solid var(--line); cursor: pointer; text-align: left; color: var(--ink); }
+.kind-name { font-size: 17px; font-weight: 700; min-width: 64px; }
+.kind-eg { color: var(--muted); font-size: 14px; flex: 1; }
+.kind-arrow { color: var(--muted); font-size: 20px; }
+@media (min-width: 1024px) {
+  .empty-hero { max-width: 520px; margin: 0 auto; padding-top: 72px; }
+  #emptyHome .empty-kinds-label, #emptyHome .kind-row { max-width: 520px; margin-left: auto; margin-right: auto; }
 }

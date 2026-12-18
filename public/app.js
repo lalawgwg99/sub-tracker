@@ -172,6 +172,14 @@
     } catch (e) { /* 忽略 */ }
   }
   document.addEventListener('DOMContentLoaded', function () {
+    $('emptyScan').addEventListener('click', function () {
+      switchView('view-list');
+      var f = $('foldScan'); f.open = true; f.scrollIntoView({ behavior: 'smooth' });
+    });
+    $('emptyAdd').addEventListener('click', function () { switchView('view-form'); });
+    document.querySelectorAll('.kind-row').forEach(function (b) {
+      b.addEventListener('click', function () { switchView('view-form'); setType(b.dataset.kind); });
+    });
     var copyBtn = $('inviteCopy'), shareBtn = $('inviteShare');
     if (copyBtn) copyBtn.addEventListener('click', async function () {
       if (!inviteLink) { alert('邀請連結載入中，請稍後再試'); return; }
@@ -255,6 +263,9 @@
   }
 
   function renderHome() {
+    var isEmpty = state.loggedIn && !state.loadError && state.subs.length === 0;
+    $('emptyHome').style.display = isEmpty ? '' : 'none';
+    $('homeMain').style.display = isEmpty ? 'none' : '';
     var today = L.todayStr();
     $('todayLabel').textContent = today;
     var t = today.split('-');

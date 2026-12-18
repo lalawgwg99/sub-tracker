@@ -30,6 +30,20 @@
   <!-- 今天：首屏唯一焦點是本月待繳總額 -->
   <section class="view show" id="view-today">
     <p class="small" id="loginLine" style="margin:16px 0 0">檢查登入狀態…</p>
+    <div id="emptyHome" style="display:none">
+      <div class="empty-hero">
+        <svg width="72" height="72" viewBox="0 0 72 72" fill="none" aria-hidden="true"><rect x="4" y="4" width="64" height="64" rx="16" fill="#2b2622"/><circle cx="36" cy="36" r="17" fill="#c96f4a"/><path d="M28 36.5l5.5 5.5L44 31" stroke="#f6f3ef" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <h2 class="empty-title">先把每月會扣錢的東西<br>放進來</h2>
+        <p class="empty-sub">放好之後，到期前我會提醒你。<br>不用綁銀行帳號，也不用密碼。</p>
+        <button class="btn-primary" id="emptyScan">掃描 Gmail 收據，自動找訂閱</button>
+        <button class="btn-ghost" id="emptyAdd">自己新增一筆</button>
+      </div>
+      <p class="empty-kinds-label">常見的先放這三種</p>
+      <button class="kind-row" data-kind="subscription"><span class="kind-name">訂閱</span><span class="kind-eg">Netflix、健身房、iCloud</span><span class="kind-arrow">›</span></button>
+      <button class="kind-row" data-kind="credit_card"><span class="kind-name">信用卡</span><span class="kind-eg">結帳日、繳款截止日</span><span class="kind-arrow">›</span></button>
+      <button class="kind-row" data-kind="bill"><span class="kind-name">帳單</span><span class="kind-eg">電費、房租、手機費</span><span class="kind-arrow">›</span></button>
+    </div>
+    <div id="homeMain">
     <div class="hero">
       <p class="hero-label">本月待繳總額</p>
       <h2 class="hero-total" id="statTotal">–</h2>
@@ -38,14 +52,9 @@
     </div>
     <div id="homeBanner" class="small" style="margin:24px 0 0"></div>
     <h2 class="sec-title">今天＋7 天內</h2>
-    <p class="sec-sub">逾期最先，再按日期排。手動繳的寫「去繳費」，自動扣的寫「等扣款」。</p>
     <ul class="rows" id="dueList"><li class="muted">載入中…</li></ul>
-    <p class="privacy">
-      <b>我們不碰你的銀行帳號。</b><br>
-      信只讀收據那幾封，讀完不留全文。<br>
-      掃到的東西要你勾選才會進來，不會自己寫進去。<br>
-      隨時可以斷開、隨時可以一鍵刪光。
-    </p>
+    </div>
+    <p class="privacy"><b>我們不碰你的銀行帳號。</b>信只讀收據那幾封，讀完不留全文；隨時可以斷開、隨時可以一鍵刪光。</p>
   </section>
 
   <!-- 清單：全部項目＋月曆／統計／取消指南／掃描／隱私收進摺疊 -->
