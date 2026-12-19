@@ -3,4 +3,4 @@ Allow: /
 Disallow: /app/
 Disallow: /api/
 
-Sitemap: https://sub-tracker-83g.pages.dev/sitemap.xml
+Sitemap: https://due.taicalc.com/sitemap.xml
