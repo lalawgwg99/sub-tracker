@@ -9,9 +9,22 @@
 <meta property="og:title" content="訂閱管家｜訂閱・帳單・信用卡到期提醒">
 <meta property="og:description" content="掃描 Gmail 收據找出忘記取消的訂閱，到期前提醒你繳費。">
 <meta property="og:type" content="website">
-<meta property="og:image" content="https://sub-tracker-83g.pages.dev/shot-home.png">
-<meta property="og:image:width" content="780">
-<meta property="og:image:height" content="1440">
+<link rel="canonical" href="https://sub-tracker-83g.pages.dev/">
+<meta property="og:url" content="https://sub-tracker-83g.pages.dev/">
+<meta property="og:image" content="https://sub-tracker-83g.pages.dev/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="訂閱管家｜訂閱・帳單・信用卡到期提醒">
+<meta name="twitter:description" content="掃描 Gmail 收據找出忘記取消的訂閱，到期前提醒你繳費。">
+<meta name="twitter:image" content="https://sub-tracker-83g.pages.dev/og.png">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[
+{"@type":"WebSite","name":"訂閱管家","url":"https://sub-tracker-83g.pages.dev/","inLanguage":"zh-Hant"},
+{"@type":"SoftwareApplication","name":"訂閱管家","applicationCategory":"FinanceApplication","operatingSystem":"Web","url":"https://sub-tracker-83g.pages.dev/","description":"掃描 Gmail 收據找出忘記取消的訂閱，訂閱、帳單、信用卡到期前寄 email 提醒。","offers":{"@type":"Offer","price":"0","priceCurrency":"TWD"}},
+{"@type":"VideoObject","name":"訂閱管家提醒示意","description":"手機放在桌上，安心提醒的勾選圖示出現。","thumbnailUrl":"https://sub-tracker-83g.pages.dev/hero-poster.jpg","uploadDate":"2026-12-17","contentUrl":"https://sub-tracker-83g.pages.dev/hero-loop.mp4"}
+]}
+</script>
 <meta name="theme-color" content="#f6f3ef">
 <style>
 :root{--bg:#f6f3ef;--ink:#2b2622;--muted:#6f655c;--line:#ddd3c8;--accent:#c96f4a;--red:#b3402e}
@@ -58,6 +71,7 @@ section .lead{color:var(--muted);max-width:38em;margin-bottom:40px}
 .invite p{color:#cfc4b8;max-width:38em;margin-bottom:28px}
 .invite .cta-main{background:var(--accent)}
 footer{padding:36px 0 48px;color:var(--muted);font-size:14px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+@media (max-width:1024px){.hero{gap:36px;padding:56px 0 48px}.wrap{padding:0 20px}}
 @media (max-width:720px){
   .wrap{padding:0 16px}
   .hero{padding:44px 0 48px;grid-template-columns:1fr;gap:36px}
@@ -72,10 +86,11 @@ footer{padding:36px 0 48px;color:var(--muted);font-size:14px;display:flex;justif
 <body>
 <div class="wrap">
   <nav>
-    <a class="brand" href="/"><img src="icon.svg" alt="">訂閱管家</a>
+    <a class="brand" href="/"><img src="icon.svg" alt="訂閱管家圖示" width="32" height="32">訂閱管家</a>
     <a class="login-btn" href="/app/">登入</a>
   </nav>
 
+  <main>
   <header class="hero">
     <div>
       <h1>每個月自動扣的錢，<br>你還記得<span class="hl">有幾筆</span>？</h1>
@@ -86,7 +101,7 @@ footer{padding:36px 0 48px;color:var(--muted);font-size:14px;display:flex;justif
       </div>
     </div>
     <video class="hero-shot hero-video" autoplay muted loop playsinline preload="metadata" poster="hero-poster.jpg" aria-label="手機收到到期提醒的示意短片"><source src="hero-loop.mp4" type="video/mp4"></video>
-    <img class="hero-shot hero-poster" src="hero-poster.jpg" alt="手機放在桌上，螢幕顯示安心提醒的勾選圖示">
+    <img class="hero-shot hero-poster" width="720" height="1280" src="hero-poster.jpg" alt="手機放在桌上，螢幕顯示安心提醒的勾選圖示">
   </header>
 
   <section>
@@ -109,7 +124,7 @@ footer{padding:36px 0 48px;color:var(--muted);font-size:14px;display:flex;justif
         <p>快到期時先提醒你，首頁也看得到這個月還要繳多少。想用手機日曆提醒也可以，一鍵訂閱就好。</p>
       </div>
     </div>
-    <img class="steps-shot" src="shot-home.png" alt="訂閱管家首頁：本月待繳總額和最近要繳的項目" loading="lazy">
+    <img class="steps-shot" width="780" height="1440" src="shot-home.png" alt="訂閱管家首頁：本月待繳總額和最近要繳的項目" loading="lazy">
   </section>
 
   <section>
@@ -148,6 +163,22 @@ footer{padding:36px 0 48px;color:var(--muted);font-size:14px;display:flex;justif
   </section>
 </div>
 
+<div class="wrap">
+  <section id="faq">
+    <h2>常見問題</h2>
+    <h3>掃描 Gmail 會看到我的信嗎？</h3>
+    <p>只有你同意之後，它才會翻過去一年的收據信，只找已知商家的訂閱收據。信件全文不儲存，掃到的項目要你勾選才會放進清單。隨時可以斷開連結，斷開後授權就刪除。</p>
+    <h3>不用 Gmail 可以用嗎？</h3>
+    <p>可以。自己新增訂閱、帳單、信用卡，設定金額和日期，一樣會在到期前提醒。掃描只是幫你把忘記的找出來，不是必須的。</p>
+    <h3>提醒什麼時候寄？</h3>
+    <p>訂閱、帳單、信用卡在到期前 7 天、3 天、1 天和當天提醒；年繳項目提前 14 天；貸款、保險提前 14、7、3 天；年度稅費提前 30、14、7 天。金額不固定的水電費只提醒繳費時間到了，不會亂填金額。</p>
+    <h3>免費版有什麼限制？</h3>
+    <p>免費版可以放 20 筆，清單和到期提醒永久免費。邀 1 位朋友登入變 40 筆，邀 3 位不限筆數，永久有效。匯出和刪除資料永遠免費。</p>
+    <h3>我的資料存在哪裡？</h3>
+    <p>存在 Cloudflare，只用來顯示你的清單和寄提醒信。不碰銀行帳號、不代繳、不賣資料。細節看<a href="/privacy.html">隱私權政策</a>。</p>
+  </section>
+</div>
+
 <section class="invite">
   <div class="wrap">
     <h2>免費試用開放中</h2>
@@ -155,17 +186,17 @@ footer{padding:36px 0 48px;color:var(--muted);font-size:14px;display:flex;justif
     <a class="cta-main" href="/app/">免費登入試用</a>
   </div>
 </section>
+</main>
 
 <div class="wrap">
   <footer>
     <span>訂閱管家・個人開發維護</span>
-    <span>問題或建議：<a href="mailto:mumu9988@muse.ai">mumu9988@muse.ai</a></span>
+    <span><a href="/app/">登入使用</a></span>
+    <span><a href="#faq">常見問題</a></span>
+    <span><a href="mailto:mumu9988@muse.ai">聯絡信箱</a></span>
     <span><a href="/privacy.html">隱私權政策</a></span>
   </footer>
 </div>
-<script>
-(function(){try{var r=new URLSearchParams(location.search).get('ref');
-if(r&&/^[a-z0-9]{8}$/i.test(r))localStorage.setItem('refCode',r.toLowerCase());}catch(e){}})();
-</script>
+<script src="ref.js"></script>
 </body>
 </html>
