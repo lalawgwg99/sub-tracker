@@ -1,4 +1,4 @@
-/* 訂閱管家 — GET /api/admin/usage 額度監看（擴充性衝刺，第二件）
+/* 繳費管家 — GET /api/admin/usage 額度監看（擴充性衝刺，第二件）
  * 同樣要 Cloudflare Access 登入。回傳：
  *   users：有訂閱資料的使用者數
  *   subs_total：全站訂閱總數

@@ -1,4 +1,4 @@
-/* 訂閱管家 — GET /api/calendar.ics 行事曆同步（第二批，v3 改身份）
+/* 繳費管家 — GET /api/calendar.ics 行事曆同步（第二批，v3 改身份）
  * 把使用中訂閱的下次扣款日輸出成 .ics：每筆一個 VEVENT，含名稱、金額、到期日，提前 1 天提醒。
  * 內容由 logic.js 的 buildICS 純函數產生；不存任何行事曆帳號密碼。
  * 身份兩種（行事曆 App 送不出 Access JWT，所以多一條路）：

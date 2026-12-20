@@ -1,4 +1,4 @@
-/* 訂閱管家 — GET /api/account/me 取得目前登入身份（v3）
+/* 繳費管家 — GET /api/account/me 取得目前登入身份（v3）
  * 回傳 Access JWT 裡的 email；未登入回 401 login_required。
  * 前端用它顯示「已登入：xxx@…」，未登入顯示「請先登入」。
  * 首次登入時順便做 legacy 認領（該 user 名下無資料才認領，只一次）。 */

@@ -1,4 +1,4 @@
-/* 訂閱管家 — Gmail 授權資料存取（D1）
+/* 繳費管家 — Gmail 授權資料存取（D1）
  * 表（v3：帳號隔離）：
  *   gmail_accounts(user_id 主鍵, email, refresh_token_enc, iv, created_at, updated_at)
  *     — 一人一組 token；舊 id=1 單行由 ensureGmailSchema 重建並歸 'legacy'，

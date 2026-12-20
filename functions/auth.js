@@ -1,4 +1,4 @@
-/* 訂閱管家 — Cloudflare Access 身份驗證（擴充性衝刺，第一件）
+/* 繳費管家 — Cloudflare Access 身份驗證（擴充性衝刺，第一件）
  *
  * 原理：Cloudflare Access 保護整個 Pages 站時，每個請求都會帶
  * `Cf-Access-Jwt-Assertion` 標頭（Access 簽發的 RS256 JWT）。

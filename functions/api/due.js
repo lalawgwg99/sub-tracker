@@ -1,4 +1,4 @@
-/* 訂閱管家 — GET /api/due 到期提醒（v3：帳號隔離＋分批前置）
+/* 繳費管家 — GET /api/due 到期提醒（v3：帳號隔離＋分批前置）
  * 按每筆 type 與 remind_days 發（§5）：
  *   訂閱／信用卡／生活帳單 7,3,1,0；貸款保險 14,7,3；年度稅費 30,14,7
  * 逾期再提醒一次；手動繳的繳完打勾就停（見 logic.js getDue）。
@@ -87,7 +87,7 @@ async function sendResendEmail(env, to, subject, text) {
   if (!env.RESEND_API_KEY || !to) {
     return { sent: false, reason: 'missing_config' };
   }
-  const from = env.RESEND_FROM || '訂閱管家 <onboarding@resend.dev>';
+  const from = env.RESEND_FROM || '繳費管家 <onboarding@resend.dev>';
   try {
     const resp = await fetch('https://api.resend.com/emails', {
       method: 'POST',

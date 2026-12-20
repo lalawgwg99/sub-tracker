@@ -1,4 +1,4 @@
-/* 訂閱管家 — 行事曆訂閱權杖（v3）
+/* 繳費管家 — 行事曆訂閱權杖（v3）
  * 問題：行事曆 App（Apple／Google／Outlook）用 webcal:// 訂閱 .ics 時，
  * 送不出 Cloudflare Access JWT；直接保護的 /api/calendar.ics 會被擋在登入頁。
  * 解法：每位使用者一組個人權杖（只存 SHA-256 雜湊），訂閱網址帶 ?token=…。

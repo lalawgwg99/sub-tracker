@@ -1,4 +1,4 @@
-/* 訂閱管家 — POST /api/account/delete-all 一鍵刪除全部資料（§4）
+/* 繳費管家 — POST /api/account/delete-all 一鍵刪除全部資料（§4）
  * v3：只刪該 user 自己的 subs、price_history、scan_candidates、Gmail token、
  * 行事曆訂閱權杖。不留備份、不問理由。前端按之前要二次確認。
  */

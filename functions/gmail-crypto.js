@@ -1,4 +1,4 @@
-/* 訂閱管家 — Gmail refresh token 加密（WebCrypto AES-GCM）
+/* 繳費管家 — Gmail refresh token 加密（WebCrypto AES-GCM）
  * 金鑰來自環境變數 GMAIL_TOKEN_KEY（base64 的 32 位元組金鑰），不進程式碼、不進 repo。
  * 儲存格式：D1 gmail_accounts.refresh_token_enc = base64(密文)，iv 欄位另存。
  */

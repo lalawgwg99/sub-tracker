@@ -1,4 +1,4 @@
-/* 訂閱管家 — 前端 v2（2026-12-10，第一期）
+/* 繳費管家 — 前端 v2（2026-12-10，第一期）
  * 三個分頁：今天／清單／新增。月曆、統計、取消指南、Gmail 掃描收進清單頁摺疊。
  * D7 柔和生活 C：暖灰底、細線、紅色只給逾期／3 天內；圖標只用線性 SVG。
  */
@@ -188,8 +188,8 @@
     });
     if (shareBtn) shareBtn.addEventListener('click', async function () {
       if (!inviteLink) { alert('邀請連結載入中，請稍後再試'); return; }
-      var text = '我用訂閱管家管每個月自動扣的錢，到期前會提醒。免費的，你也試試：';
-      if (navigator.share) { try { await navigator.share({ title: '訂閱管家', text: text, url: inviteLink }); } catch (e) {} }
+      var text = '我用繳費管家管每個月自動扣的錢，到期前會提醒。免費的，你也試試：';
+      if (navigator.share) { try { await navigator.share({ title: '繳費管家', text: text, url: inviteLink }); } catch (e) {} }
       else { try { await navigator.clipboard.writeText(text + inviteLink); alert('已複製分享文字，貼給朋友就好'); } catch (e) { prompt('複製這段傳給朋友：', text + inviteLink); } }
     });
   });

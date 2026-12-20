@@ -1,4 +1,4 @@
-/* 訂閱管家 — Gmail OAuth 與 Gmail API 呼叫
+/* 繳費管家 — Gmail OAuth 與 Gmail API 呼叫
  * 憑證全部走 Pages 環境變數：GOOGLE_CLIENT_ID、GOOGLE_CLIENT_SECRET、GMAIL_TOKEN_KEY。
  * redirect_uri 不寫死：每次從當次請求的 origin 動態組成
  * （正式站註冊值：https://due.taicalc.com/api/gmail/callback，

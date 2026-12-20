@@ -1,4 +1,4 @@
-/* 訂閱管家 — /api/subs 訂閱 CRUD
+/* 繳費管家 — /api/subs 訂閱 CRUD
  * GET  /api/subs        列表
  * POST /api/subs        新增
  * （單筆操作由 functions/api/subs/[id].js 代理進來，共用下方 export 的函數）

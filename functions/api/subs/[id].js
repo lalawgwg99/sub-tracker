@@ -1,4 +1,4 @@
-/* 訂閱管家 — /api/subs/:id 單筆操作（代理 functions/api/subs.js 的共用函數）
+/* 繳費管家 — /api/subs/:id 單筆操作（代理 functions/api/subs.js 的共用函數）
  * v3：全部按登入 user 過濾，別人的 id 就算是猜到也讀不到、改不到、刪不掉。 */
 import { ensureSchema, getSub, updateSub, deleteSub } from '../subs.js';
 import { requireAuth } from '../../auth.js';

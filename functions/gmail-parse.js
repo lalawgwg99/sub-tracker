@@ -1,4 +1,4 @@
-/* 訂閱管家 — Gmail 收據解析（純函數，瀏覽器/Workers/Node 共用邏輯）
+/* 繳費管家 — Gmail 收據解析（純函數，瀏覽器/Workers/Node 共用邏輯）
  * 輸入：{ from, subject, body, date }（date 為 YYYY-MM-DD，信件日期）
  * 輸出：candidate 或 null（不認定為收據就不回傳）。
  * 只抽出訂閱欄位，不保存信件全文；evidence 只留 from/subject/date。

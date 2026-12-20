@@ -1,4 +1,4 @@
-# 📋 訂閱管家（sub-tracker）
+# 📋 繳費管家（sub-tracker）
 
 忘記自己訂了什麼、錢花去哪的終結者。手機優先的訂閱管理網頁：記錄每筆訂閱、下次扣款倒數、月曆檢視、每月花費統計、到期前提醒。
 
@@ -34,7 +34,7 @@
 4. （選用）提醒 email：在 Pages → Settings → Environment variables 加上：
    - `RESEND_API_KEY`：Resend API 金鑰（到 resend.com 申請免費額度）
    - `REMIND_EMAIL`：收通知的 email
-   - `RESEND_FROM`：（選用）寄件者，預設 `訂閱管家 <onboarding@resend.dev>`
+   - `RESEND_FROM`：（選用）寄件者，預設 `繳費管家 <onboarding@resend.dev>`
    - 未設定時 `/api/due` 只回 JSON，不影響使用
 5. （選用）Gmail 收據掃描：先在 Google Cloud Console 建 OAuth 2.0 用戶端（網頁應用程式），
    已授權的重新導向 URI 填 `https://sub-tracker-83g.pages.dev/api/gmail/callback`，

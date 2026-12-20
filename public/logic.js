@@ -1,4 +1,4 @@
-/* 訂閱管家 — 核心日期邏輯（純函數）
+/* 繳費管家 — 核心日期邏輯（純函數）
  * 前端 public/logic.js 與後端 functions/logic.js 為同一份內容，保持一致。
  * 瀏覽器載入後掛在 window.SubLogic；Node / Workers 下用 module.exports / import。
  *
@@ -577,7 +577,7 @@
     today = today || todayStr();
     var stamp = icsDate(today) + 'T000000Z';
     var horizon = addMonthsAnchored(today, 12); // [today, horizon)
-    var raw = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//訂閱管家//訂閱行事曆//ZH', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
+    var raw = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//繳費管家//訂閱行事曆//ZH', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
     var cycleLabel = { weekly: '每週', monthly: '每月', bimonthly: '每 2 個月', quarterly: '每季', halfyear: '每半年', yearly: '每年', custom: '自訂天數' };
     (subs || []).forEach(function (sub, idx) {
       if (!sub || !isLive(sub)) return;

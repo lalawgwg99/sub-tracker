@@ -1,4 +1,4 @@
-/* 訂閱管家 — GET /api/admin/backup 整庫匯出（擴充性衝刺，第三件）
+/* 繳費管家 — GET /api/admin/backup 整庫匯出（擴充性衝刺，第三件）
  * 只有管理員能叫：Access JWT 的 email 是 ADMIN_EMAIL，或 Bearer BACKUP_TOKEN。
  * 回傳 JSON 下載：subs、price_history、scan_candidates、reminder_log、
  * reminder_runs（全站，不分 user，管理員備份用）。
