@@ -1,7 +1,7 @@
 /* GET /api/gmail/auth — 開始 Gmail 唯讀授權（OAuth）
  * 憑證未設定時回 JSON oauth_not_configured，不跳轉、不編造授權網址。
  * redirect_uri 由當次請求 origin 動態組成（正式站為
- * https://sub-tracker-83g.pages.dev/api/gmail/callback，須先在 Google Cloud Console 註冊）。 */
+ * https://due.taicalc.com/api/gmail/callback，須先在 Google Cloud Console 註冊）。 */
 import { ensureGmailSchema, saveState, cleanupStates } from '../../gmail-store.js';
 import { oauthConfigured, authUrl } from '../../gmail-oauth.js';
 import { requireAuth } from '../../auth.js';
