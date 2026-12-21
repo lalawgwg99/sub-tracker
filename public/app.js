@@ -1037,7 +1037,8 @@
       $('catBarsYear').innerHTML = '<div class="muted">尚無資料</div>';
       return;
     }
-    $('statNextMonth').textContent = twd(L.sumOccurrences(state.subs, ny, nm, null, L.todayStr()));
+    var nextSum = L.sumOccurrences(state.subs, ny, nm, null, L.todayStr());
+    $('statNextMonth').textContent = twd(nextSum);
 
     var cats = {};
     live.filter(function (s) { return s.type !== 'credit_card'; }).forEach(function (s) {
@@ -1047,6 +1048,11 @@
     var entries = Object.keys(cats).map(function (k) { return [k, cats[k]]; })
       .filter(function (e) { return e[1] > 0; })
       .sort(function (a, b) { return b[1] - a[1]; });
+    var monthCatTotal = entries.reduce(function (a, e) { return a + e[1]; }, 0);
+    $('statJudge').innerHTML = entries.length
+      ? '下個月要準備 <b>' + twd(nextSum) + '</b>。每月固定支出裡，<b>' + esc(entries[0][0]) + '</b> 佔最多（' +
+        Math.round(entries[0][1] / monthCatTotal * 100) + '%，' + twd(entries[0][1]) + '/月）——想省錢先看這一類。'
+      : '';
     var cb = $('catBars');
     if (!entries.length) {
       cb.innerHTML = '<div class="muted">尚無資料</div>';
@@ -1066,7 +1072,7 @@
       .filter(function (e) { return e[1] > 0; })
       .sort(function (a, b) { return b[1] - a[1]; });
     var yearTotal = L.annualTotal(noCard);
-    $('statYearTotal').textContent = twd(yearTotal);
+    $('statYearTotal').innerHTML = twd(yearTotal) + (yearTotal > 0 ? ' <span class="muted">（平均每月 ' + twd(Math.round(yearTotal / 12)) + '）</span>' : '');
     var yb = $('catBarsYear');
     if (!yearEntries.length) {
       yb.innerHTML = '<div class="muted">尚無資料</div>';
