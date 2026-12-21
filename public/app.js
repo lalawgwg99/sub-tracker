@@ -306,7 +306,10 @@
       banner = '<span class="red">' + parts.join('；') + '</span>';
     } else if (due.dueSoon.length) {
       var nx = due.dueSoon[0];
-      banner = '7 天內有 ' + due.dueSoon.length + ' 筆要繳，最近一筆：' + esc(nx.sub.name) +
+      var weekSum = 0, weekFloat = 0;
+      due.dueSoon.forEach(function (x) { var a = x.amount > 0 ? x.amount : L.dueAmount(x.sub); if (a > 0) weekSum += a; else weekFloat++; });
+      banner = '這週要準備 <b>' + twd(weekSum) + '</b>' + (weekFloat ? '（另有 ' + weekFloat + ' 筆依帳單）' : '') +
+        '，共 ' + due.dueSoon.length + ' 筆。最近一筆：' + esc(nx.sub.name) +
         '（' + nx.date.slice(5).replace('-', '/') + '）';
     } else if (state.subs.length) {
       banner = '近期沒有即將扣款的項目';
