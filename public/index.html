@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>繳費管家 DueKeeper｜訂閱・帳單・信用卡到期提醒</title>
+<title>繳費管家 DueKeeper｜免費訂閱管理・帳單提醒・信用卡繳款提醒</title>
 <meta name="google-site-verification" content="uzIEgHhX5gjLepmAdURqjD2dY5Izp80ZyjIs9dw4qco">
-<meta name="description" content="每個月自動扣的錢，你還記得有幾筆？繳費管家掃描 Gmail 收據找出忘記取消的訂閱，訂閱、帳單、信用卡到期前寄 email 提醒。不碰銀行帳號、不用密碼。">
+<meta name="description" content="免費訂閱管理工具：掃描 Gmail 收據找出忘記取消的訂閱，訂閱、帳單、信用卡繳款截止日前寄 email 提醒。記得每月固定支出，不碰銀行帳號、不用密碼。">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
@@ -91,6 +91,14 @@ footer{padding:36px 0 48px;color:var(--muted);font-size:14px;display:flex;justif
 </style>
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-00YSL7HWHC"></script>
 <script src="/ga.js"></script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+{"@type":"Question","name":"掃描 Gmail 會看到我的信嗎？","acceptedAnswer":{"@type":"Answer","text":"只有你同意之後，它才會翻過去一年的收據信，只找已知商家的訂閱收據。信件全文不儲存，掃到的項目要你勾選才會放進清單。"}},
+{"@type":"Question","name":"不用 Gmail 可以用嗎？","acceptedAnswer":{"@type":"Answer","text":"可以。自己新增訂閱、帳單、信用卡，設定金額和日期，一樣會在到期前提醒。"}},
+{"@type":"Question","name":"提醒什麼時候寄？","acceptedAnswer":{"@type":"Answer","text":"訂閱、帳單、信用卡在到期前 7 天、3 天、1 天和當天提醒；年繳項目提前 14 天；貸款、保險提前 14、7、3 天；年度稅費提前 30、14、7 天。"}},
+{"@type":"Question","name":"免費版有什麼限制？","acceptedAnswer":{"@type":"Answer","text":"免費版可以放 20 筆，清單和到期提醒永久免費。邀 1 位朋友登入變 40 筆，邀 3 位不限筆數，永久有效。"}}
+]}
+</script>
 </head>
 <body>
 <div class="wrap">
@@ -102,7 +110,7 @@ footer{padding:36px 0 48px;color:var(--muted);font-size:14px;display:flex;justif
   <main>
   <header class="hero">
     <div>
-      <h1>每個月自動扣的錢，<br>你還記得<span class="hl">有幾筆</span>？</h1>
+      <h1>訂閱、帳單、信用卡，<br>每月自動扣的錢你記得<span class="hl">幾筆</span>？</h1>
       <p>Netflix、健身房、信用卡、電費、房租，每個月都在默默扣錢，久了根本記不清。繳費管家幫你把這些錢整理成一張清單，哪一筆快到期、這個月還要繳多少，一眼就看懂。不用綁銀行帳號，也不用想密碼。</p>
       <div class="cta">
         <a class="cta-main" href="/app/">免費登入試用</a>
@@ -173,6 +181,22 @@ footer{padding:36px 0 48px;color:var(--muted);font-size:14px;display:flex;justif
 </div>
 
 <div class="wrap">
+  <section>
+    <h2>先看這幾篇，錢就少漏一點</h2>
+    <p class="lead">都是客人真的會遇到的事，看完就知道下一步怎麼做。</p>
+    <div class="kinds">
+      <div class="kind"><h3><a href="/guide/forgotten-subscriptions.html">忘記取消訂閱怎麼辦</a></h3><p>先找出每個月默默扣的錢。</p></div>
+      <div class="kind"><h3><a href="/guide/free-trial-cancel.html">免費試用忘記取消被扣款</a></h3><p>先取消止血，再申請退款。</p></div>
+      <div class="kind"><h3><a href="/guide/credit-card-due-date.html">信用卡繳款截止日怎麼算</a></h3><p>結帳日和繳款日差在哪，一次看懂。</p></div>
+      <div class="kind"><h3><a href="/guide/subscription-audit.html">訂閱太多怎麼管理</a></h3><p>三十分鐘盤點全部月費。</p></div>
+      <div class="kind"><h3><a href="/guide/utility-bill-overdue.html">水電費忘記繳怎麼辦</a></h3><p>逾期多久會被停水停電。</p></div>
+      <div class="kind"><h3><a href="/guide/unknown-charge.html">帳單出現陌生扣款</a></h3><p>先分清是訂閱還是盜刷。</p></div>
+      <div class="kind"><h3><a href="/guide/monthly-fixed-expenses.html">每月固定支出有哪些</a></h3><p>房租、水電、訂閱一次列清。</p></div>
+    </div>
+  </section>
+</div>
+
+<div class="wrap">
   <section id="faq">
     <h2>常見問題</h2>
     <h3>掃描 Gmail 會看到我的信嗎？</h3>
@@ -192,7 +216,7 @@ footer{padding:36px 0 48px;color:var(--muted);font-size:14px;display:flex;justif
   <div class="wrap">
     <h2>免費試用開放中</h2>
     <p>用 email 收驗證碼就能登入，不用密碼、不用信用卡。先掃一次收據，看看自己忘記取消了什麼——很多人第一次掃完都嚇一跳。</p>
-    <a class="cta-main" href="/app/">免費登入試用</a>
+    <a class="cta-main" href="/app/">免費登入試用</a> <button class="cta-main" id="shareSite" type="button" style="border:0;cursor:pointer;font:inherit">分享給朋友</button>
   </div>
 </section>
 </main>
@@ -208,6 +232,7 @@ footer{padding:36px 0 48px;color:var(--muted);font-size:14px;display:flex;justif
   </footer>
 </div>
 <script src="ref.js"></script>
+<script src="track.js"></script>
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"6b42dd2a1bd54a6d93969e0636af2488"}'></script>
 </body>
 </html>

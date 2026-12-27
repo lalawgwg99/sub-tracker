@@ -8,6 +8,7 @@
 import { ensureSchema } from '../subs.js';
 import { requireAdmin } from '../../auth.js';
 import { ensureReminderSchema } from '../../reminder.js';
+import { ensureReferralSchema } from '../../referral.js';
 
 export async function onRequestGet({ env, request }) {
   try {
@@ -17,7 +18,8 @@ export async function onRequestGet({ env, request }) {
     if (blocked) return blocked;
     const remErr = await ensureReminderSchema(env);
     if (remErr) return remErr;
-    const tables = ['subs', 'price_history', 'scan_candidates', 'reminder_log', 'reminder_runs'];
+    await ensureReferralSchema(env);
+    const tables = ['subs', 'price_history', 'scan_candidates', 'reminder_log', 'reminder_runs', 'invite_codes', 'referrals'];
     const data = { exported_at: new Date().toISOString(), tables: {} };
     for (const t of tables) {
       try {

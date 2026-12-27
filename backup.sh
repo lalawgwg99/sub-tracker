@@ -44,7 +44,7 @@ with open(sys.argv[1], encoding='utf-8') as f:
 tables = d.get('tables') or {}
 counts = d.get('counts') or {}
 print('備份驗證：' + ', '.join('%s=%s' % (k, counts.get(k, len(v))) for k, v in sorted(tables.items())))
-need = ['subs', 'price_history', 'scan_candidates', 'reminder_log', 'reminder_runs']
+need = ['subs', 'price_history', 'scan_candidates', 'reminder_log', 'reminder_runs', 'invite_codes', 'referrals']
 for t in need:
     if t not in tables:
         print('失敗：備份裡沒有 %s 表' % t, file=sys.stderr); sys.exit(1)
